@@ -1,8 +1,19 @@
 # 0700-aam-sim (thumpbox-sim)
 
-A desktop simulator, virtual device harness, and headless test suite for the BE 0700-AAM embedded firmware hardware communication protocol.
+## 🎵 Came here to play? Start here
 
-`0700-aam-sim` emulates the physical control surface and hardware subsystems over POSIX pseudo-terminals (`pty`), Unix domain sockets, or TCP sockets. It allows firmware and application logic to develop, test, and run automated regression suites headlessly without physical hardware attached.
+This is the home of a playable instrument: the **0700-AAM** — the looping machine from the LoopProof song tutorials — running free in your browser. No install, no account. Open the [live simulator](https://rasrobo.github.io/0700-aam-sim/) and start hitting pads.
+
+### How you play it
+
+- **The pads are the instrument.** Sixteen pads, each with its own labelled sound — drums, bass, piano and more. Click or tap them, or play them from your computer keyboard: the rows `1 2 3 4`, `Q W E R`, `A S D F` and `Z X C V` are the pads.
+- **Build a loop, one layer at a time.** Press **PLAY**, then light **REC** or **OVERDUB** and strike pads while the pattern runs — every hit is written into the loop at the current step. Drums first, then chords, then bass, pass by pass. **CLEAR** wipes the slate clean.
+- **Play melodies with 16 LEVEL.** Strike a melodic or bass pad, press **16 LEVEL**, and that one sound spreads across all 16 pads as pitched notes — a keyboard under your fingers, with the root note on Pad 5. What you play records into the loop at pitch. Press **16 LEVEL** again to return to one-shot pads.
+- **Shape the sound.** The LCD's step grid shows your 16-step pattern as it plays; the four Q-Link knobs bend cutoff, resonance, decay and tuning; the touch strip and jog wheel are there to explore.
+
+**Your first minute:** open the sim → press PLAY → tap out a drum pattern → light OVERDUB and add a bass line → hit 16 LEVEL on a piano pad and play a melody over the top. That's a song, built the LoopProof way.
+
+For the full rundown of how the sim mirrors the real hardware, see [Web simulator: device-true performance behaviour](#web-simulator-device-true-performance-behaviour-2026-11-22) below. Everything after that section is the developer documentation for the open-source code — musicians can stop here.
 
 [![Watch 4K GUI Simulator Demo](https://img.youtube.com/vi/wuoW0KpWg2U/hqdefault.jpg)](https://youtu.be/wuoW0KpWg2U)
 
@@ -10,6 +21,13 @@ A desktop simulator, virtual device harness, and headless test suite for the BE 
 🎥 **[Watch 4K GUI Walkthrough & 1:1 Hardware Parity Demo](https://youtu.be/wuoW0KpWg2U)** (4K Ultra HD • 1:1 Button Parity • CC-BY 4.0 Open Source Music • Unlisted)  
 📺 **[Watch Terminal Architecture & CI Pipeline Documentary](https://youtu.be/Twt-MhPzib8)** (1080p • Unlisted)
 
+---
+
+## About this repo (for developers)
+
+A desktop simulator, virtual device harness, and headless test suite for the BE 0700-AAM embedded firmware hardware communication protocol.
+
+`0700-aam-sim` emulates the physical control surface and hardware subsystems over POSIX pseudo-terminals (`pty`), Unix domain sockets, or TCP sockets. It allows firmware and application logic to develop, test, and run automated regression suites headlessly without physical hardware attached.
 
 ---
 
@@ -223,3 +241,4 @@ https://buymeacoffee.com/robodigitalis
   decays, hammer tick — pitch dead steady, notes decay naturally, and
   renders peak at 0.62 with lower manifest gains. Nothing is full blast;
   the limiter only catches peaks (threshold -6 dB).
+
