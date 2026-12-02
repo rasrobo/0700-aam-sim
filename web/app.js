@@ -65,6 +65,14 @@ document.addEventListener("DOMContentLoaded", () => {
         // patternNotes[track][step] = array of MIDI notes (a chord can land
         // on one step), or null for a plain unpitched hit.
         patternNotes: Array.from({ length: 16 }, () => new Array(16).fill(null)),
+        // Per-cell strike velocities (§3e), parallel to patternNotes:
+        // patternVels[track][step] = array of MIDI velocities aligned by
+        // index with the cell's notes (a 1-element array for an unpitched
+        // hit), or null = no velocity data (the sequencer's flat default
+        // applies). LEARN references may carry it (Moonlight's is folded
+        // from its input MIDI by the generator); live overdub strikes
+        // record their own velocity here too.
+        patternVels: Array.from({ length: 16 }, () => new Array(16).fill(null)),
 
         // Mixer states (16 channels)
         mixer: Array.from({ length: 16 }, () => ({
@@ -285,15 +293,23 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const track = keygroupNote != null ? state.keygroupPad : padIndex;
             state.pattern[track][step] = true;
+            if (!state.patternVels) state.patternVels = blankPatternVels();
             if (keygroupNote != null) {
                 if (!Array.isArray(state.patternNotes[track][step])) {
                     state.patternNotes[track][step] = [];
                 }
                 if (!state.patternNotes[track][step].includes(keygroupNote)) {
                     state.patternNotes[track][step].push(keygroupNote);
+                    // §3e: the strike's own velocity is recorded with
+                    // its note, aligned by index.
+                    if (!Array.isArray(state.patternVels[track][step])) {
+                        state.patternVels[track][step] = [];
+                    }
+                    state.patternVels[track][step].push(effectiveVel);
                 }
             } else {
                 state.patternNotes[track][step] = null;
+                state.patternVels[track][step] = [effectiveVel];
             }
             const btn = document.querySelector(`.step-btn[data-track="${track}"][data-step="${step}"]`);
             if (btn) btn.classList.add("active");
@@ -689,11 +705,17 @@ document.addEventListener("DOMContentLoaded", () => {
         el.classList.add("active");
         setTimeout(() => el.classList.remove("active"), 220);
     };
+    const blankPatternVels = () =>
+        Array.from({ length: 16 }, () => new Array(16).fill(null));
     const clonePattern = () => JSON.parse(JSON.stringify({
-        pattern: state.pattern, patternNotes: state.patternNotes }));
+        pattern: state.pattern, patternNotes: state.patternNotes,
+        patternVels: state.patternVels }));
     const applyPattern = (data) => {
         state.pattern = data.pattern;
         state.patternNotes = data.patternNotes;
+        // §3e: velocity data replaces alongside the notes it belongs
+        // to; a state without any gets a blank lane (flat default).
+        state.patternVels = data.patternVels || blankPatternVels();
         refreshStepGrid();
         refreshLcd();
     };
@@ -731,11 +753,13 @@ document.addEventListener("DOMContentLoaded", () => {
             for (let t = 0; t < 16; t++) {
                 state.pattern[t].fill(false);
                 state.patternNotes[t].fill(null);
+                if (state.patternVels) state.patternVels[t].fill(null);
             }
         } else {
             const t = state.lastStruckPad;
             state.pattern[t].fill(false);
             state.patternNotes[t].fill(null);
+            if (state.patternVels) state.patternVels[t].fill(null);
         }
         refreshStepGrid();
         refreshLcd();
@@ -1065,16 +1089,28 @@ document.addEventListener("DOMContentLoaded", () => {
                             // context above) with the melody track lifted.
                             const notes = Array.isArray(pitched) ? pitched : [pitched];
                             const gateSec = lpGateSteps(track, step) * (stepTimeMs / 1000);
-                            const vel = (110 / 127.0) *
-                                (lpLayerCtx && lpLayerCtx.lead.has(track) ? lpLayerCtx.leadGain : 1);
-                            notes.forEach(n => audio.schedulePitch(track, n, null, vel, { gateSec }));
+                            const leadF = (lpLayerCtx && lpLayerCtx.lead.has(track) ? lpLayerCtx.leadGain : 1);
+                            // §3e: a cell with stored velocities strikes
+                            // each note at its own velocity (the input
+                            // performance's dynamics); a cell without
+                            // keeps the flat 110 default.
+                            const cellVels = state.patternVels ? state.patternVels[track][step] : null;
+                            notes.forEach((n, i) => {
+                                const v = (cellVels && typeof cellVels[i] === "number") ? cellVels[i] : 110;
+                                audio.schedulePitch(track, n, null, (v / 127.0) * leadF, { gateSec });
+                            });
                             const padEl = padElements[track];
                             if (padEl) {
                                 padEl.classList.add("hit");
                                 setTimeout(() => padEl.classList.remove("hit"), 120);
                             }
                         } else {
-                            triggerPadStrike(track, 110, false, true);
+                            // §3e: an unpitched cell with a stored
+                            // velocity (e.g. a LEARN song's drums)
+                            // strikes at it; otherwise the flat 110.
+                            const cellVels = state.patternVels ? state.patternVels[track][step] : null;
+                            const v = (cellVels && typeof cellVels[0] === "number") ? cellVels[0] : 110;
+                            triggerPadStrike(track, v, false, true);
                         }
                         ch.vuLevel = 0.95;
                     }
@@ -1341,6 +1377,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     cell.appendChild(block);
                 }
                 cell.addEventListener("click", () => {
+                    // A hand edit invalidates the cell's stored
+                    // velocities (§3e): index alignment with the notes
+                    // can no longer be trusted, so the cell falls back
+                    // to the flat default rather than a wrong dynamic.
+                    if (state.patternVels) state.patternVels[t][s] = null;
                     if (note === null) {
                         state.pattern[t][s] = !state.pattern[t][s];
                         if (!state.pattern[t][s]) state.patternNotes[t][s] = null;
@@ -1377,14 +1418,17 @@ document.addEventListener("DOMContentLoaded", () => {
             empty.textContent = "No notes in this track — click a cell to add a hit, or strike the pad with REC / OVERDUB.";
             rowsEl.appendChild(empty);
         }
-        // Velocity parameter lane (pattern steps play at velocity 110).
+        // Velocity parameter lane (a cell's first stored velocity,
+        // §3e; steps without velocity data play at the flat 110).
         const lane = document.getElementById("grid-lane-bars");
         if (lane) {
             lane.innerHTML = "";
             for (let s = 0; s < 16; s++) {
                 const bar = document.createElement("div");
                 bar.className = "lane-bar";
-                bar.style.height = state.pattern[t][s] ? `${(110 / 127) * 100}%` : "0%";
+                const cv = state.patternVels ? state.patternVels[t][s] : null;
+                const v = (cv && typeof cv[0] === "number") ? cv[0] : 110;
+                bar.style.height = state.pattern[t][s] ? `${(v / 127) * 100}%` : "0%";
                 lane.appendChild(bar);
             }
         }
@@ -1404,7 +1448,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (state.pattern[t][s]) {
                 const bar = document.createElement("div");
                 bar.className = "ss-vel-bar";
-                bar.style.height = `${(110 / 127) * 100}%`;
+                const cv = state.patternVels ? state.patternVels[t][s] : null;
+                const v = (cv && typeof cv[0] === "number") ? cv[0] : 110;
+                bar.style.height = `${(v / 127) * 100}%`;
                 area.appendChild(bar);
                 const ns = state.patternNotes[t][s];
                 if (ns && ns.length) {
@@ -1551,6 +1597,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 for (let s = 0; s < 16; s++) {
                     state.pattern[t][s] = false;
                     state.patternNotes[t][s] = null;
+                    if (state.patternVels) state.patternVels[t][s] = null;
                 }
             }
             document.querySelectorAll(".step-btn").forEach(btn => btn.classList.remove("active"));
@@ -1920,11 +1967,13 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const lpSnapshot = () => JSON.parse(JSON.stringify({
         bpm: state.bpm, pattern: state.pattern,
-        patternNotes: state.patternNotes }));
+        patternNotes: state.patternNotes,
+        patternVels: state.patternVels }));
     const lpApply = (snap) => {
         state.bpm = snap.bpm;
         applyPattern(JSON.parse(JSON.stringify({
-            pattern: snap.pattern, patternNotes: snap.patternNotes })));
+            pattern: snap.pattern, patternNotes: snap.patternNotes,
+            patternVels: snap.patternVels })));
         const lcd = document.getElementById("lcd-bpm");
         if (lcd) lcd.innerText = `${state.bpm.toFixed(1)} BPM`;
     };
@@ -1947,7 +1996,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = JSON.parse(json);
         if (data.pattern && data.patternNotes) {  // full export format
             return { bpm: data.bpm ?? 120, pattern: data.pattern,
-                     patternNotes: data.patternNotes };
+                     patternNotes: data.patternNotes,
+                     patternVels: data.patternVels };
         }
         const snap = { bpm: data.bpm ?? 120,
             pattern: Array.from({ length: 16 }, () => new Array(16).fill(false)),

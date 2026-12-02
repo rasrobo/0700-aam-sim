@@ -56,14 +56,24 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     // scripts create the engine instance.
     await page.evaluateOnNewDocument(() => {
         window.__gateLog = [];
+        window.__velLog = [];
         const poll = () => {
             if (window.AudioEngine && !window.__gateWrapped) {
                 window.__gateWrapped = true;
                 const proto = window.AudioEngine.prototype;
                 const orig = proto.schedulePitch;
                 proto.schedulePitch = function (pad, note, when, vel, opts) {
-                    window.__gateLog.push({ track: pad, note, vel, gateSec: opts ? opts.gateSec : null });
+                    const st = window.__simState;
+                    window.__gateLog.push({ track: pad, note, vel, gateSec: opts ? opts.gateSec : null,
+                                            step: st ? st.currentStep : -1 });
                     return orig.call(this, pad, note, when, vel, opts);
+                };
+                // §3e: the engine funnel — the only place drum strikes
+                // (which bypass schedulePitch) are observable.
+                const origVoice = proto._sampleVoice;
+                proto._sampleVoice = function (name, velNorm, when, rate, opts) {
+                    window.__velLog.push({ name, vel: velNorm });
+                    return origVoice.call(this, name, velNorm, when, rate, opts);
                 };
             } else if (!window.AudioEngine) setTimeout(poll, 5);
         };
@@ -78,8 +88,11 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     const snapEq = (slug) => page.evaluate((s) => {
         const ref = window.LOOPPROOF_REFERENCES[s].reference;
         const st = window.__simState;
+        const blankVels = Array.from({ length: 16 }, () => new Array(16).fill(null));
         return JSON.stringify(st.pattern) === JSON.stringify(ref.pattern) &&
                JSON.stringify(st.patternNotes) === JSON.stringify(ref.patternNotes) &&
+               JSON.stringify(st.patternVels || blankVels) ===
+                   JSON.stringify(ref.patternVels || blankVels) &&
                Math.abs(st.bpm - ref.bpm) < 0.06;
     }, slug);
     const gateLog = () => page.evaluate(() => window.__gateLog.splice(0));
@@ -165,7 +178,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     await page.select("#lp-song", "moonlight-sonata");
     await sleep(300);
     check("moonlight: selector load applies the reference exactly", await snapEq("moonlight-sonata"));
-    await page.evaluate(() => { window.__gateLog.length = 0; });
+    await page.evaluate(() => { window.__gateLog.length = 0; window.__velLog.length = 0; });
     await page.click("#btn-play-start");
     await sleep(5000); // > 1 loop at 54.1 BPM (4.43 s)
     const logM = await gateLog();
@@ -177,9 +190,11 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         `n=${m15.length} gates=${[...new Set(m15.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
     // §3d: melody gate restored to the score's held band (7.8 steps)
     // and the lead plays at capture velocity — references declare
-    // leadGain 1.0 for Moonlight, so no 1.5x lift.
+    // leadGain 1.0 for Moonlight, so no 1.5x lift. (§3e below
+    // supersedes the flat-110 velocity expectation: each note now
+    // strikes at its stored per-cell velocity.)
     check("moonlight: melody gated at 7.8 steps (§3d score sustain), leadGain 1.0 (not lifted)",
-        m6.length >= 4 && m6.every(e => near(e.gateSec, 7.8 * sdM, 0.02) && near(e.vel, 110 / 127, 0.01)),
+        m6.length >= 4 && m6.every(e => near(e.gateSec, 7.8 * sdM, 0.02)),
         `n=${m6.length} gates=${[...new Set(m6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}` +
         ` vels=${[...new Set(m6.map(e => e.vel && e.vel.toFixed(3)))]}`);
     const m13 = logM.filter(e => e.track === 13);
@@ -233,6 +248,54 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("moonlight: §3c melody cells are single-pitch, no G4+G#4 cluster",
         moonCells.every(c => c == null || (c.length === 1 && !(c.includes(67) && c.includes(68)))),
         JSON.stringify(moonCells));
+    // §3e: per-cell velocities. The reference carries patternVels
+    // folded from the input MIDI (moonlight_v2.mid: chords median
+    // 47, bass 60, triplets 54, melody 107; drums constant
+    // 62/54/34). The sequencer must strike every note at its stored
+    // velocity — a flat-110 strike anywhere in Moonlight fails.
+    const velData = await page.evaluate(() =>
+        window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference);
+    let aligned = !!velData.patternVels;
+    const storedByTrack = {};
+    if (aligned) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+            const ns = velData.patternNotes[t][s], vs = velData.patternVels[t][s];
+            if (ns) { if (!vs || vs.length !== ns.length) aligned = false; }
+            else if (velData.pattern[t][s]) { if (!vs || vs.length !== 1) aligned = false; }
+            if (vs) (storedByTrack[t] = storedByTrack[t] || []).push(...vs);
+        }
+    }
+    check("moonlight: §3e patternVels present and index-aligned with patternNotes", aligned);
+    const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const medExp = { 7: 47, 13: 60, 15: 54, 6: 107 };
+    check("moonlight: §3e stored layer medians within ±5 of the input MIDI's",
+        Object.entries(medExp).every(([t, m]) =>
+            storedByTrack[t] && Math.abs(median(storedByTrack[t]) - m) <= 5),
+        JSON.stringify(Object.fromEntries(Object.keys(medExp).map(t => [t, storedByTrack[t] && median(storedByTrack[t])]))));
+    check("moonlight: §3e drum cells carry the input's constants (62/54/34)",
+        [62, 54, 34].every((v, t) => {
+            const cells = velData.patternVels[t].filter((c, s) => velData.pattern[t][s]);
+            return cells.length > 0 && cells.every(c => c.length === 1 && c[0] === v);
+        }));
+    const velViol = [];
+    for (const e of logM) {
+        const cell = velData.patternNotes[e.track][e.step];
+        const vs = velData.patternVels[e.track][e.step];
+        const idx = cell ? cell.indexOf(e.note) : -1;
+        if (idx < 0 || !vs || typeof vs[idx] !== "number" ||
+            !near(e.vel, vs[idx] / 127, 0.01)) {
+            velViol.push(`${e.track}:${e.step}:${e.note}@${e.vel && e.vel.toFixed(3)}`);
+        }
+    }
+    check("moonlight: §3e every pitched strike at its stored cell velocity (no flat 110)",
+        logM.length > 100 && velViol.length === 0,
+        `strikes=${logM.length} violations=${velViol.slice(0, 5)}`);
+    const velLogM = await page.evaluate(() => window.__velLog.splice(0));
+    const drumExp = { kick: 62, snare: 54, hat_closed: 34 };
+    const drumHits = velLogM.filter(e => e.name in drumExp);
+    check("moonlight: §3e drum strikes at the input's velocities (62/54/34)",
+        drumHits.length >= 8 && drumHits.every(e => near(e.vel * 127, drumExp[e.name], 1.5)),
+        `n=${drumHits.length} vels=${[...new Set(drumHits.map(e => Math.round(e.vel * 127)))]}`);
     await page.click("#btn-stop");
 
     // ---------- CLEAR non-regression ----------

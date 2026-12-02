@@ -246,6 +246,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (stage.tracks.includes(t)) continue;
             snap.pattern[t] = clone(ses.backing.pattern[t]);
             snap.patternNotes[t] = clone(ses.backing.patternNotes[t]);
+            // §3e: stored velocities follow their notes.
+            if (snap.patternVels && ses.backing.patternVels) {
+                snap.patternVels[t] = clone(ses.backing.patternVels[t]);
+            }
         }
         return snap;
     };
@@ -298,6 +302,7 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const t of stage.tracks) for (const s of steps) {
             snap.pattern[t][s] = false;
             snap.patternNotes[t][s] = null;
+            if (snap.patternVels) snap.patternVels[t][s] = null;
         }
         LP.apply(snap);
         renderHeat(null);
