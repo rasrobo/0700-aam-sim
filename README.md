@@ -241,6 +241,17 @@ https://buymeacoffee.com/robodigitalis
   decays, hammer tick — pitch dead steady, notes decay naturally, and
   renders peak at 0.62 with lower manifest gains. Nothing is full blast;
   the limiter only catches peaks (threshold -6 dB).
+- **Native-pitch notes beat deep keygroup shifts.** A rate shift is fine
+  near a sample's root, but a melody played +6..+13 semitones off one
+  sample warps — the LoopProof intro's A#4..F5 line sat entirely on the
+  E4 sample and measured on-pitch while sounding wrong. The kit now
+  ships five native-pitch notes (A#4, B4, C5, D#5, F5;
+  scripts/make_epiano_notes.py) rendered in the shipped kit's e-piano
+  voice with its conventions (1.5 s, peak 0.55, damped), and the
+  manifest's `noteSamples` map lets the engine resolve a requested note
+  to its exact sample unshifted, falling back to the keygroup shift for
+  every other note. Existing pads, roots and behaviour are unchanged —
+  kits without a `noteSamples` section play exactly as before.
 
 
 ---
