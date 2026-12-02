@@ -1664,6 +1664,15 @@ body {
 #learner-panel .lp-result ul { margin: 8px 0 0; padding-left: 18px; }
 #learner-panel .lp-result li { margin: 3px 0; }
 #learner-panel .lp-note { color: #9aa4b2; font-size: 12px; margin: 10px 0 0; line-height: 1.5; }
+#learner-panel .lp-player-row { margin-bottom: 9px; }
+#learner-panel .lp-player-row input[type="text"] { padding: 6px 8px; border-radius: 6px;
+  border: 1px solid #2a3140; background: #0b0e14; color: #e8ecf3; font-size: 13px; }
+#learner-panel .lp-player-note { color: #9aa4b2; font-size: 12px; }
+#learner-panel .loop-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 10px 12px; border: 1px solid #e8a33d; border-radius: 8px;
+  background: #232a38; color: #ffe3a6; font-size: 13px; }
+#learner-panel .loop-notice.hidden { display: none; }
+#learner-panel .loop-notice span { flex: 1; }
 
 /* --- Browse / Save modal rows --- */
 .browse-save-row { display: flex; gap: 10px; margin-bottom: 14px; }

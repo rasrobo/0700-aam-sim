@@ -491,6 +491,18 @@
              device with the output strip — the hardware face itself is
              unchanged. -->
         <section id="learner-panel" aria-label="Learn: check your result">
+            <div class="lp-row lp-player-row">
+                <span class="out-label">PLAYER</span>
+                <select id="player-select" aria-label="Player — local to this browser"></select>
+                <input type="text" id="player-name" placeholder="New player name" maxlength="24" aria-label="New player name">
+                <button type="button" id="player-add" class="lp-btn">Add player</button>
+                <span class="lp-player-note">Players live on this browser only — no account, nothing leaves the machine. Each player keeps their own saved patterns, last loop and lesson progress.</span>
+            </div>
+            <div id="loop-notice" class="loop-notice hidden" role="status">
+                <span id="loop-notice-text"></span>
+                <button type="button" id="loop-notice-primary" class="lp-btn"></button>
+                <button type="button" id="loop-notice-secondary" class="lp-btn"></button>
+            </div>
             <div class="lp-row">
                 <span class="out-label">LEARN</span>
                 <select id="lp-song" aria-label="Tutorial song"></select>

@@ -869,9 +869,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Load brings one back onto the machine.
     const browseModal = document.getElementById("modal-browse");
     const browseList = document.getElementById("browse-list");
-    const LS_KEY = "aam-pattern-slots-v1";
-    const loadSlots = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } };
-    const storeSlots = (slots) => localStorage.setItem(LS_KEY, JSON.stringify(slots));
+    const LS_KEY = "aam-pattern-slots-v1"; // legacy pre-player key; slots now live under a per-player key (see Players, below)
+    const loadSlots = () => { try { return JSON.parse(localStorage.getItem(aamSlotsKey())) || []; } catch { return []; } };
+    const storeSlots = (slots) => localStorage.setItem(aamSlotsKey(), JSON.stringify(slots));
     const renderBrowseList = () => {
         const slots = loadSlots();
         browseList.innerHTML = slots.length ? "" : "<p>No saved patterns yet. Name one above and press Save.</p>";
@@ -1484,29 +1484,40 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Step Sequencer Toolbar Actions
     document.getElementById("btn-clear-seq").addEventListener("click", () => {
-        for (let t = 0; t < 16; t++) {
-            for (let s = 0; s < 16; s++) {
-                state.pattern[t][s] = false;
-                state.patternNotes[t][s] = null;
+        const doClear = () => {
+            for (let t = 0; t < 16; t++) {
+                for (let s = 0; s < 16; s++) {
+                    state.pattern[t][s] = false;
+                    state.patternNotes[t][s] = null;
+                }
             }
-        }
-        document.querySelectorAll(".step-btn").forEach(btn => btn.classList.remove("active"));
-        refreshLcd();
+            document.querySelectorAll(".step-btn").forEach(btn => btn.classList.remove("active"));
+            refreshLcd();
+        };
+        // Destructive replacement: route through the LEARN guard when it
+        // is up (it stashes + confirms first if the loop is user work).
+        if (window.__aamGuardAction) window.__aamGuardAction("Clear the sequencer", "Clear it", "Sequencer cleared.", doClear);
+        else doClear();
     });
 
     document.getElementById("btn-random-seq").addEventListener("click", () => {
-        for (let t = 0; t < 16; t++) {
-            for (let s = 0; s < 16; s++) {
-                const prob = t === 0 ? 0.35 : (t === 2 ? 0.65 : 0.15);
-                state.pattern[t][s] = Math.random() < prob;
+        const doRandom = () => {
+            for (let t = 0; t < 16; t++) {
+                for (let s = 0; s < 16; s++) {
+                    const prob = t === 0 ? 0.35 : (t === 2 ? 0.65 : 0.15);
+                    state.pattern[t][s] = Math.random() < prob;
+                }
             }
-        }
-        document.querySelectorAll(".step-btn").forEach(btn => {
-            const t = parseInt(btn.dataset.track);
-            const s = parseInt(btn.dataset.step);
-            btn.classList.toggle("active", state.pattern[t][s]);
-        });
-        refreshLcd();
+            document.querySelectorAll(".step-btn").forEach(btn => {
+                const t = parseInt(btn.dataset.track);
+                const s = parseInt(btn.dataset.step);
+                btn.classList.toggle("active", state.pattern[t][s]);
+            });
+            refreshLcd();
+        };
+        // Same destructive-replacement guard as CLEAR.
+        if (window.__aamGuardAction) window.__aamGuardAction("Randomise the sequencer", "Randomise", "Sequencer randomised.", doRandom);
+        else doRandom();
     });
 
     // --- Build 16-Channel Mixer in Mixer View ---
@@ -1660,6 +1671,121 @@ document.addEventListener("DOMContentLoaded", () => {
     selectBank(0);
     connectWebSocket();
 
+    // ============================================================
+    // Players — local, no-login session separation.
+    //
+    // The sim is a static page: there is no server and no account.
+    // Each browser already carries its own local session (its own
+    // localStorage), so two people on two browsers can never touch
+    // each other's saved work. What CAN collide is two people on
+    // ONE shared browser: before players, every save lived under a
+    // single shared key. A "player" here is only a local label: it
+    // namespaces that browser's storage (saved pattern slots, the
+    // last-loop stash, and — via aamPlayerKey — LEARN Stages
+    // progress) so each person on a shared machine keeps their own.
+    // A player name never leaves the browser; there is no login,
+    // no sync, and nothing to sign up for.
+    // ============================================================
+    var aamReg = null;
+    function aamLoadReg() {
+        if (aamReg) return aamReg;
+        try {
+            const r = JSON.parse(localStorage.getItem("aam-players-v1"));
+            if (r && Array.isArray(r.players) && r.players.length &&
+                r.players.some(p => p.id === r.current)) { aamReg = r; return aamReg; }
+        } catch (e) {}
+        aamReg = { current: "guest", players: [{ id: "guest", name: "Guest" }] };
+        return aamReg;
+    }
+    function aamSaveReg() {
+        try { localStorage.setItem("aam-players-v1", JSON.stringify(aamReg)); } catch (e) {}
+    }
+    function aamCurrentPlayer() {
+        const r = aamLoadReg();
+        return r.players.find(p => p.id === r.current) || r.players[0];
+    }
+    function aamPlayerKey(base) { return base + ":" + aamCurrentPlayer().id; }
+    function aamSlotsKey() { return aamPlayerKey("aam-pattern-slots-v1"); }
+    function aamLastLoopKey() { return aamPlayerKey("aam-lastloop-v1"); }
+    // One-time migration: slots saved before players existed (under
+    // the bare legacy key) become the Guest player's slots. The
+    // legacy key itself is left in place, untouched.
+    (function aamMigrateLegacySlots() {
+        try {
+            const legacy = localStorage.getItem("aam-pattern-slots-v1");
+            if (legacy && !localStorage.getItem("aam-pattern-slots-v1:guest"))
+                localStorage.setItem("aam-pattern-slots-v1:guest", legacy);
+        } catch (e) {}
+    })();
+    function aamAddPlayer(name) {
+        name = (name || "").trim();
+        if (!name) return null;
+        const reg = aamLoadReg();
+        const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "player";
+        let id = base, n = 2;
+        while (reg.players.some(p => p.id === id)) id = base + "-" + (n++);
+        const p = { id, name };
+        reg.players.push(p);
+        aamSaveReg();
+        return p;
+    }
+    function aamRenderPlayerUI() {
+        const sel = document.getElementById("player-select");
+        if (!sel) return;
+        const reg = aamLoadReg();
+        sel.innerHTML = "";
+        for (const p of reg.players) {
+            const o = document.createElement("option");
+            o.value = p.id;
+            o.textContent = p.name;
+            sel.appendChild(o);
+        }
+        sel.value = aamCurrentPlayer().id;
+    }
+    // Switching players preserves work both ways: the outgoing
+    // player's working loop is written to their own last-loop slot,
+    // and the incoming player's last loop (or the factory state, if
+    // they have none) is what the machine wakes up holding.
+    function aamSwitchPlayer(id) {
+        const reg = aamLoadReg();
+        if (!reg.players.some(p => p.id === id) || id === reg.current) return;
+        try {
+            localStorage.setItem(aamLastLoopKey(), JSON.stringify({
+                snap: lpSnapshot(), at: Date.now(), via: "player-switch" }));
+        } catch (e) {}
+        reg.current = id;
+        aamSaveReg();
+        let snap = null;
+        try {
+            const raw = localStorage.getItem(aamLastLoopKey());
+            if (raw) snap = JSON.parse(raw).snap;
+        } catch (e) {}
+        lpApply(JSON.parse(JSON.stringify(snap || lpFactorySnap)));
+        lpLastLoaded = snap ? JSON.parse(JSON.stringify(snap)) : null;
+        try { history.replaceState(null, "", "#s=" + lpEncode(lpSnapshot())); } catch (e) {}
+        aamRenderPlayerUI();
+        renderBrowseList();
+    }
+    function aamInitPlayerUI() {
+        const sel = document.getElementById("player-select");
+        if (!sel) return;
+        aamRenderPlayerUI();
+        sel.addEventListener("change", () => aamSwitchPlayer(sel.value));
+        const addBtn = document.getElementById("player-add");
+        const nameEl = document.getElementById("player-name");
+        if (addBtn && nameEl) {
+            const add = () => {
+                const p = aamAddPlayer(nameEl.value);
+                if (!p) return;
+                nameEl.value = "";
+                aamRenderPlayerUI();
+                aamSwitchPlayer(p.id);
+            };
+            addBtn.addEventListener("click", add);
+            nameEl.addEventListener("keydown", (ev) => { if (ev.key === "Enter") add(); });
+        }
+    }
+
     // --- Learner panel (LoopProof): check my result / export / start
     // links. Lives below the device with the output strip; the
     // hardware face is untouched. Reference states ship in
@@ -1739,6 +1865,116 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         return { match, total: 256, diffs };
     };
+    // ============================================================
+    // Replacement guard — every destructive replacement of the
+    // in-memory loop goes through here: #s= links, the LEARN song
+    // select, LEARN start links, CLEAR, RANDOM.
+    //
+    // "User work" = the machine holds a non-empty loop that is
+    // neither the untouched factory state nor exactly the last
+    // state the app itself loaded — something the player actually
+    // built. Replacing user work is never silent:
+    //   * the current loop is stashed FIRST (the player's own
+    //     last-loop slot in localStorage + an in-memory copy), so
+    //     it survives even if the tab closes mid-confirm;
+    //   * in-page actions (LEARN select, start links, CLEAR,
+    //     RANDOM) ask first — the replacement waits behind a
+    //     confirm bar ("Load song" / "Keep mine");
+    //   * a followed #s= link applies immediately (a link is an
+    //     explicit intent; blocking it would strand the URL), but
+    //     the stash plus an Undo notice make it recoverable.
+    // Undo restores the stash byte-identically. An untouched
+    // factory loop, an empty machine, or re-loading the identical
+    // state proceeds with no warning, exactly as before.
+    // ============================================================
+    const lpFactorySnap = lpSnapshot();
+    let lpLastLoaded = null;
+    let lpStashSnap = null;
+    let lpPending = null; // {kind:"load", snap, label, doneText} | {kind:"action", label, doneText, run}
+    const lpHasHits = (snap) => !!snap && snap.pattern.some((row) => row.some(Boolean));
+    const lpSame = (a, b) => !!a && !!b && lpEncode(a) === lpEncode(b);
+    const lpIsUserWork = () => {
+        const cur = lpSnapshot();
+        return lpHasHits(cur) && !lpSame(cur, lpFactorySnap) &&
+            !(lpLastLoaded && lpSame(cur, lpLastLoaded));
+    };
+    const lpStashNow = (via) => {
+        lpStashSnap = lpSnapshot();
+        try {
+            localStorage.setItem(aamLastLoopKey(), JSON.stringify({
+                snap: lpStashSnap, at: Date.now(), via }));
+        } catch (e) {}
+    };
+    const lpSyncHash = () => {
+        try { history.replaceState(null, "", "#s=" + lpEncode(lpSnapshot())); } catch (e) {}
+    };
+    const lpDoApply = (snap) => {
+        lpApply(JSON.parse(JSON.stringify(snap)));
+        lpLastLoaded = JSON.parse(JSON.stringify(snap));
+        lpSyncHash();
+    };
+    // --- the guard bar: one bar, two modes (confirm / notice+Undo) ---
+    const lpBar = document.getElementById("loop-notice");
+    const lpBarText = document.getElementById("loop-notice-text");
+    const lpBarPrimary = document.getElementById("loop-notice-primary");
+    const lpBarSecondary = document.getElementById("loop-notice-secondary");
+    let lpBarMode = null; // "confirm" | "notice"
+    const lpBarHide = () => { lpBarMode = null; if (lpBar) lpBar.classList.add("hidden"); };
+    const lpBarShow = (mode, text, primaryLabel, secondaryLabel) => {
+        if (!lpBar) return;
+        lpBarMode = mode;
+        lpBarText.textContent = text;
+        lpBarPrimary.textContent = primaryLabel;
+        lpBarSecondary.textContent = secondaryLabel;
+        lpBar.classList.remove("hidden");
+    };
+    const lpUndoStash = () => {
+        if (!lpStashSnap) { lpBarHide(); return; }
+        lpApply(JSON.parse(JSON.stringify(lpStashSnap)));
+        lpLastLoaded = null; // the restored loop is the player's own work again
+        lpSyncHash();
+        lpBarHide();
+    };
+    if (lpBarPrimary) lpBarPrimary.addEventListener("click", () => {
+        if (lpBarMode === "notice") { lpUndoStash(); return; }
+        if (lpBarMode !== "confirm" || !lpPending) return;
+        const p = lpPending; lpPending = null;
+        if (p.kind === "load") lpDoApply(p.snap); else p.run();
+        lpBarShow("notice",
+            `${p.doneText} Your previous loop was saved to your player slot.`,
+            "Undo", "Dismiss");
+    });
+    if (lpBarSecondary) lpBarSecondary.addEventListener("click", () => {
+        if (lpBarMode === "confirm") {
+            // Keep mine: the machine keeps its loop; put the URL back
+            // in step with it (a start link may already have set it).
+            lpPending = null;
+            lpSyncHash();
+        }
+        lpBarHide();
+    });
+    // Returns true when the load applied immediately (no confirm needed).
+    const lpGuardedLoad = (snap, label, primaryLabel) => {
+        if (!lpIsUserWork()) { lpPending = null; lpBarHide(); lpDoApply(snap); return true; }
+        lpStashNow(label);
+        lpPending = { kind: "load", snap: JSON.parse(JSON.stringify(snap)),
+            label, doneText: `Loaded ${label}.` };
+        lpBarShow("confirm",
+            `Loading ${label} will replace the loop you've built. Your current loop has been saved to your player slot.`,
+            primaryLabel || "Load it", "Keep mine");
+        return false;
+    };
+    // The same guard for destructive actions that are not loads (CLEAR, RANDOM).
+    const lpGuardedAction = (label, primaryLabel, doneText, run) => {
+        if (!lpIsUserWork()) { run(); return; }
+        lpStashNow(label);
+        lpPending = { kind: "action", label, doneText, run };
+        lpBarShow("confirm",
+            `${label} will replace the loop you've built. Your current loop has been saved to your player slot.`,
+            primaryLabel, "Keep mine");
+    };
+    window.__aamGuardAction = lpGuardedAction;
+
     const lpSongSel = document.getElementById("lp-song");
     const lpResult = document.getElementById("lp-result");
     const lpStarts = document.getElementById("lp-starts");
@@ -1759,14 +1995,18 @@ document.addEventListener("DOMContentLoaded", () => {
             // link whose state is already in the URL fires no
             // hashchange, so without this the reload silently no-ops.
             a.addEventListener("click", () => {
-                lpApply(JSON.parse(JSON.stringify(snap)));
+                const applied = lpGuardedLoad(snap,
+                    isGoal ? "the finished loop" : `the "${label}" start state`,
+                    isGoal ? "Load the finished loop" : "Load start state");
                 if (lpResult) {
                     lpResult.innerHTML = "";
                     const note = document.createElement("div");
                     note.className = "lp-verdict ok";
-                    note.textContent = isGoal
-                        ? "Loaded the finished loop into the machine \u2014 press PLAY to hear it."
-                        : "Loaded a start state \u2014 build from here, then check your result.";
+                    note.textContent = !applied
+                        ? "Your loop is untouched \u2014 confirm above to load it, or keep building."
+                        : isGoal
+                            ? "Loaded the finished loop into the machine \u2014 press PLAY to hear it."
+                            : "Loaded a start state \u2014 build from here, then check your result.";
                     lpResult.appendChild(note);
                 }
             });
@@ -1819,13 +2059,29 @@ document.addEventListener("DOMContentLoaded", () => {
             // Already the loaded state (a start-link click applied it
             // directly): don't re-apply or overwrite its message.
             if (lpEncode(lpSnapshot()) === location.hash.slice(3)) return true;
-            lpApply(lpDecode(location.hash.slice(3)));
-            if (lpResult) {
-                lpResult.innerHTML = "";
-                const note = document.createElement("div");
-                note.className = "lp-verdict ok";
-                note.textContent = "Loaded a start state from the link — build from here, then check your result.";
-                lpResult.appendChild(note);
+            // A start-link click may have parked this exact load
+            // behind the guard's confirm bar — the hash change must
+            // not sneak it past the confirm.
+            if (lpPending && lpPending.kind === "load" &&
+                location.hash === "#s=" + lpEncode(lpPending.snap)) return true;
+            const decoded = lpDecode(location.hash.slice(3));
+            if (lpIsUserWork()) {
+                // A followed link applies (it is an explicit intent),
+                // but never silently: stash first, offer Undo.
+                lpStashNow("shared link");
+                lpDoApply(decoded);
+                lpBarShow("notice",
+                    "Loaded the loop from the link. Your previous loop was saved to your player slot.",
+                    "Undo", "Dismiss");
+            } else {
+                lpDoApply(decoded);
+                if (lpResult) {
+                    lpResult.innerHTML = "";
+                    const note = document.createElement("div");
+                    note.className = "lp-verdict ok";
+                    note.textContent = "Loaded a start state from the link — build from here, then check your result.";
+                    lpResult.appendChild(note);
+                }
             }
             return true;
         } catch (e) { return false; }
@@ -1845,13 +2101,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const lpLoadSong = () => {
             const song = lpRefs[lpSongSel.value];
             if (!song) return;
-            lpApply(JSON.parse(JSON.stringify(song.reference)));
-            try { history.replaceState(null, "", "#s=" + lpEncode(song.reference)); } catch (e) {}
+            // Guarded: if the machine holds the player's own built
+            // loop, the load waits behind the confirm bar (and the
+            // loop is stashed) instead of silently replacing it.
+            // lpDoApply inside the guard keeps the shareable #s=
+            // link in step via replaceState, as before.
+            const applied = lpGuardedLoad(song.reference, `"${song.title}"`, "Load song");
             if (lpResult) {
                 lpResult.innerHTML = "";
                 const note = document.createElement("div");
                 note.className = "lp-verdict ok";
-                note.textContent = `Loaded "${song.title}" into the machine \u2014 press PLAY to hear it. The Start links below load the loop as it stands at each step of the tutorial instead.`;
+                note.textContent = applied
+                    ? `Loaded "${song.title}" into the machine \u2014 press PLAY to hear it. The Start links below load the loop as it stands at each step of the tutorial instead.`
+                    : `Your loop is untouched \u2014 confirm above to load "${song.title}", or keep building.`;
                 lpResult.appendChild(note);
             }
         };
@@ -1888,6 +2150,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     window.__loopproof = { snapshot: lpSnapshot, apply: lpApply,
         encode: lpEncode, decode: lpDecode, diff: lpDiff, check: lpRunCheck };
+    aamInitPlayerUI();
+    window.__aamPlayers = {
+        current: () => ({ ...aamCurrentPlayer() }),
+        list: () => aamLoadReg().players.map(p => ({ ...p })),
+        add: (name) => { const p = aamAddPlayer(name); aamRenderPlayerUI(); return p; },
+        switchTo: (id) => aamSwitchPlayer(id),
+        key: (base) => aamPlayerKey(base),
+        slotsKey: () => aamSlotsKey(),
+        lastLoopKey: () => aamLastLoopKey(),
+        isUserWork: () => lpIsUserWork(),
+        pending: () => lpPending ? { kind: lpPending.kind, label: lpPending.label } : null,
+    };
 
     // ============================================================
     // Guide layer — page-level learning overlays. Neither feature
