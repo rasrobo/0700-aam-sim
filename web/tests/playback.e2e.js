@@ -175,9 +175,21 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("moonlight: triplets gated at 1.2 steps",
         m15.length >= 8 && m15.every(e => near(e.gateSec, 1.2 * sdM, 0.02)),
         `n=${m15.length} gates=${[...new Set(m15.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
-    check("moonlight: melody gated at 7.8 steps and lifted",
-        m6.length >= 4 && m6.every(e => near(e.gateSec, 7.8 * sdM, 0.02) && near(e.vel, (110 / 127) * 1.5, 0.01)),
-        `n=${m6.length}`);
+    check("moonlight: melody gated at 2.0 steps (§3c fold gate) and lifted",
+        m6.length >= 4 && m6.every(e => near(e.gateSec, 2.0 * sdM, 0.02) && near(e.vel, (110 / 127) * 1.5, 0.01)),
+        `n=${m6.length} gates=${[...new Set(m6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    const m13 = logM.filter(e => e.track === 13);
+    check("moonlight: bass gated at 3.6 steps (§3c fold gate)",
+        m13.length >= 4 && m13.every(e => near(e.gateSec, 3.6 * sdM, 0.02)),
+        `n=${m13.length} gates=${[...new Set(m13.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    // §3c: the melody fold must never strike the G4/G#4 semitone
+    // pair together — every track-6 cell is a single pitch, and no
+    // cell holds both 67 and 68.
+    const moonCells = await page.evaluate(() =>
+        window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference.patternNotes[6]);
+    check("moonlight: §3c melody cells are single-pitch, no G4+G#4 cluster",
+        moonCells.every(c => c == null || (c.length === 1 && !(c.includes(67) && c.includes(68)))),
+        JSON.stringify(moonCells));
     await page.click("#btn-stop");
 
     // ---------- CLEAR non-regression ----------
