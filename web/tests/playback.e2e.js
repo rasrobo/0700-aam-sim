@@ -161,7 +161,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         JSON.stringify(rising.b10) === "[40]" && JSON.stringify(rising.b11) === "[47]",
         JSON.stringify(rising));
 
-    // ---------- Moonlight: triplet gate + melody lift ----------
+    // ---------- Moonlight: triplet gate + §3d sustains ----------
     await page.select("#lp-song", "moonlight-sonata");
     await sleep(300);
     check("moonlight: selector load applies the reference exactly", await snapEq("moonlight-sonata"));
@@ -175,13 +175,56 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("moonlight: triplets gated at 1.2 steps",
         m15.length >= 8 && m15.every(e => near(e.gateSec, 1.2 * sdM, 0.02)),
         `n=${m15.length} gates=${[...new Set(m15.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
-    check("moonlight: melody gated at 2.0 steps (§3c fold gate) and lifted",
-        m6.length >= 4 && m6.every(e => near(e.gateSec, 2.0 * sdM, 0.02) && near(e.vel, (110 / 127) * 1.5, 0.01)),
-        `n=${m6.length} gates=${[...new Set(m6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    // §3d: melody gate restored to the score's held band (7.8 steps)
+    // and the lead plays at capture velocity — references declare
+    // leadGain 1.0 for Moonlight, so no 1.5x lift.
+    check("moonlight: melody gated at 7.8 steps (§3d score sustain), leadGain 1.0 (not lifted)",
+        m6.length >= 4 && m6.every(e => near(e.gateSec, 7.8 * sdM, 0.02) && near(e.vel, 110 / 127, 0.01)),
+        `n=${m6.length} gates=${[...new Set(m6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}` +
+        ` vels=${[...new Set(m6.map(e => e.vel && e.vel.toFixed(3)))]}`);
     const m13 = logM.filter(e => e.track === 13);
-    check("moonlight: bass gated at 3.6 steps (§3c fold gate)",
-        m13.length >= 4 && m13.every(e => near(e.gateSec, 3.6 * sdM, 0.02)),
+    check("moonlight: bass gated at 11.9 steps (§3d score sustain)",
+        m13.length >= 4 && m13.every(e => near(e.gateSec, 11.9 * sdM, 0.02)),
         `n=${m13.length} gates=${[...new Set(m13.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    // §3d natural-ring rule, probed at the engine: a gate beyond the
+    // sample's own length must NOT cut the voice (it rings out in
+    // full), while a short gate still cuts it.
+    const ring = await page.evaluate(async () => {
+        const SR = 44100;
+        async function probe(gateSec) {
+            const off = new OfflineAudioContext(1, SR * 2, SR);
+            const eng = new window.AudioEngine();
+            eng.ctx = off;
+            eng.masterGain = off.createGain(); eng.masterGain.gain.value = 0.55;
+            eng.filterNode = off.createBiquadFilter(); eng.filterNode.type = "lowpass";
+            eng.filterNode.frequency.value = eng.params.cutoff;
+            eng.filterNode.Q.value = eng.params.resonance;
+            eng.analyser = off.createAnalyser();
+            eng.filterNode.connect(eng.masterGain);
+            eng.masterGain.connect(eng.analyser);
+            eng.analyser.connect(off.destination);
+            eng.isInitialized = true; eng.ensureContext = () => {};
+            await eng.loadSamples("samples/");
+            eng._sampleVoice("hook_gs4", 0.8, 0.1, 1, { gateSec, chokeKey: "probe" });
+            const buf = await off.startRendering();
+            const d = buf.getChannelData(0);
+            const seg = (a, b) => {
+                let s = 0; const n = Math.floor((b - a) * SR);
+                for (let i = Math.floor(a * SR); i < Math.floor(b * SR); i++) s += d[i] * d[i];
+                return Math.sqrt(s / Math.max(1, n));
+            };
+            return { head: seg(0.1, 0.35), tail: seg(1.2, 1.45) };
+        }
+        return { gated: await probe(0.3), natural: await probe(3.0) };
+    });
+    // The piano sample itself decays to ~2% by 1.2 s, so the ring
+    // assertion is relative: the natural tail must sit orders of
+    // magnitude above the gated (cut) tail, which is pure silence.
+    check("engine: gate beyond sample length rings naturally (§3d); short gate still cuts",
+        ring.natural.tail > 100 * ring.gated.tail &&
+        ring.natural.tail > 0.005 * ring.natural.head &&
+        ring.gated.tail < 0.001 * ring.gated.head,
+        JSON.stringify(ring));
     // §3c: the melody fold must never strike the G4/G#4 semitone
     // pair together — every track-6 cell is a single pitch, and no
     // cell holds both 67 and 68.

@@ -1066,7 +1066,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             const notes = Array.isArray(pitched) ? pitched : [pitched];
                             const gateSec = lpGateSteps(track, step) * (stepTimeMs / 1000);
                             const vel = (110 / 127.0) *
-                                (lpLayerCtx && lpLayerCtx.lead.has(track) ? LP_LEAD_GAIN : 1);
+                                (lpLayerCtx && lpLayerCtx.lead.has(track) ? lpLayerCtx.leadGain : 1);
                             notes.forEach(n => audio.schedulePitch(track, n, null, vel, { gateSec }));
                             const padEl = padElements[track];
                             if (padEl) {
@@ -1878,7 +1878,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // the engine default gate and no lift.
     const LP_DEFAULT_GATE_STEPS = 2;
     const LP_LEAD_GAIN = 1.5;
-    let lpLayerCtx = null; // {gates: {...}, lead: Set<track>}
+    let lpLayerCtx = null; // {gates: {...}, lead: Set<track>, leadGain}
     const lpSetLayerContext = (slug) => {
         const song = lpRefs && slug ? lpRefs[slug] : null;
         if (!song) { lpLayerCtx = null; return; }
@@ -1889,7 +1889,11 @@ document.addEventListener("DOMContentLoaded", () => {
             // staged by its gates, not lifted wholesale.
             if (/melody/i.test(role) && !/chords/i.test(role)) lead.add(Number(t));
         }
-        lpLayerCtx = { gates: song.gates || {}, lead };
+        // A song may declare its own lead gain in references (e.g.
+        // Moonlight §3d: leadGain 1.0 — the folded lead plays at
+        // capture velocity); the engine default applies otherwise.
+        lpLayerCtx = { gates: song.gates || {}, lead,
+                       leadGain: song.leadGain != null ? song.leadGain : LP_LEAD_GAIN };
     };
     const lpGateSteps = (track, step) => {
         const g = lpLayerCtx && lpLayerCtx.gates[String(track)];

@@ -186,6 +186,16 @@ class AudioEngine {
         src.connect(g);
         node.connect(this.filterNode);
         const t0 = Math.max(this.ctx.currentTime, when == null ? 0 : when);
+        // Natural-ring rule (§3d): a gate at or beyond the sample's own
+        // length cannot shorten the note — the score sustain it encodes
+        // (e.g. Moonlight's 7.8-step held melody, 11.9-step pedal bass)
+        // meets or exceeds the sample, so the voice rings out in full
+        // and a re-strike does not choke it: the pre-gating engine's
+        // behaviour for exactly these long sustains. Gates shorter than
+        // the sample are unaffected, as are ungated strikes.
+        if (opts && isFinite(opts.gateSec) && buf.duration && opts.gateSec >= buf.duration) {
+            opts = null;
+        }
         if (opts && opts.chokeKey) {
             if (!this._gatedVoices) this._gatedVoices = {};
             const prev = this._gatedVoices[opts.chokeKey];
