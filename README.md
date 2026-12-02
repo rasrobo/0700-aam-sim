@@ -242,3 +242,9 @@ https://buymeacoffee.com/robodigitalis
   renders peak at 0.62 with lower manifest gains. Nothing is full blast;
   the limiter only catches peaks (threshold -6 dB).
 
+
+---
+
+## Disclaimer
+
+Unofficial project — LoopProof and the 0700-AAM simulator are unaffiliated with Behringer and are not endorsed by Behringer or Music Tribe. Behringer and KICK are trademarks of their respective owners.
