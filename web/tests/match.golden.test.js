@@ -8,7 +8,7 @@
  *   (c) an extra hit OFF KEY fails;
  *   (d) a missing target hit fails;
  *   (e) a target hit at the wrong pitch fails.
- * Plus the staircase derivation for all four shipped songs and the
+ * Plus the staircase derivation for all five shipped songs and the
  * key inference (Canon in D = exactly the D-major pitch classes;
  * Für Elise includes its D# chromatic neighbour — the reference is
  * the ground truth of "in key").
@@ -48,6 +48,7 @@ const expected = { // slug: [layerNames, totalStages]
     "canon-in-d-part-2": [["Melody", "Phrase 2"], 3],
     "fur-elise": [["Drums", "Chords", "Bass", "Broken chords", "Melody"], 8],
     "house-of-the-rising-sun": [["Drums", "Chords", "Bass", "Picking", "Melody"], 8],
+    "moonlight-sonata": [["Drums", "Chords", "Bass", "Triplets", "Melody"], 8],
 };
 for (const [slug, [names, total]] of Object.entries(expected)) {
     const stages = M.deriveStages(REFS[slug]);
