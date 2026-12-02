@@ -1951,19 +1951,65 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         return LP_DEFAULT_GATE_STEPS;
     };
-    const lpIdentifySong = (snap) => {
-        // The song whose reference or a start state equals this
-        // snapshot, else null — restores the layer context for states
-        // that arrive via a shared #s= link or the Stages panel.
+    const lpIdentifySongState = (snap) => {
+        // The published state (a song's reference or one of its start
+        // states) this snapshot equals, else null. Equality is the
+        // link encoding — bpm + cells — which is all a shared #s=
+        // link carries, so a link-loaded song state identifies
+        // exactly. Restores the layer context for states that arrive
+        // via a shared #s= link or the Stages panel.
         if (!lpRefs || !snap) return null;
         const want = lpEncode(snap);
         for (const [slug, song] of Object.entries(lpRefs)) {
-            if (lpEncode(song.reference) === want) return slug;
+            if (lpEncode(song.reference) === want)
+                return { slug, state: song.reference };
             for (const st of song.starts) {
-                if (lpEncode(st.state) === want) return slug;
+                if (lpEncode(st.state) === want)
+                    return { slug, state: st.state };
             }
         }
         return null;
+    };
+    const lpIdentifySong = (snap) => {
+        const m = lpIdentifySongState(snap);
+        return m ? m.slug : null;
+    };
+    const lpHasVels = (snap) => !!(snap && snap.patternVels &&
+        snap.patternVels.some((row) => row && row.some((c) =>
+            Array.isArray(c) && c.some((v) => typeof v === "number"))));
+    // §3f: the compact link format carries no velocities, so a state
+    // loaded from a #s= link (or from the URL lpSyncHash rewrote
+    // after any load) arrives with a blank velocity lane and the
+    // sequencer falls back to flat 110 on every note — the §3e
+    // dynamics never reach the link path. When the incoming state
+    // IS a published song state, its velocities are part of that
+    // state: restore them from the identified reference at load.
+    // A state that matches no song (the player's own building)
+    // is left exactly as it arrived.
+    const lpRestoredVels = (snap) => {
+        if (!snap || lpHasVels(snap)) return snap;
+        const m = lpIdentifySongState(snap);
+        if (!m || !lpHasVels(m.state)) return snap;
+        const vels = JSON.parse(JSON.stringify(m.state.patternVels));
+        // Align by pitch, never by position: the link round-trip
+        // sorts each cell's notes (lpEncode), while the reference's
+        // velocity lane is indexed to the reference's own note
+        // order — zipping the two by index would hand each note
+        // another note's velocity. Identification guarantees the
+        // cells are set-equal, so every note finds its own velocity.
+        // Unpitched cells (drums) keep the reference's lane as-is.
+        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+            const ns = snap.patternNotes && snap.patternNotes[t][s];
+            const refNs = m.state.patternNotes && m.state.patternNotes[t][s];
+            const cell = vels[t][s];
+            if (!Array.isArray(ns) || !Array.isArray(refNs) ||
+                !Array.isArray(cell)) continue;
+            vels[t][s] = ns.map((n) => {
+                const i = refNs.indexOf(n);
+                return i >= 0 && typeof cell[i] === "number" ? cell[i] : null;
+            });
+        }
+        return { ...snap, patternVels: vels };
     };
     const lpSnapshot = () => JSON.parse(JSON.stringify({
         bpm: state.bpm, pattern: state.pattern,
@@ -2072,9 +2118,12 @@ document.addEventListener("DOMContentLoaded", () => {
         try { history.replaceState(null, "", "#s=" + lpEncode(lpSnapshot())); } catch (e) {}
     };
     const lpDoApply = (snap) => {
-        lpApply(JSON.parse(JSON.stringify(snap)));
-        lpLastLoaded = JSON.parse(JSON.stringify(snap));
-        lpSetLayerContext(lpIdentifySong(snap));
+        // §3f: a link-loaded song state gets its velocities back
+        // (see lpRestoredVels) before it becomes the machine's state.
+        const full = JSON.parse(JSON.stringify(lpRestoredVels(snap)));
+        lpApply(full);
+        lpLastLoaded = JSON.parse(JSON.stringify(full));
+        lpSetLayerContext(lpIdentifySong(full));
         lpSyncHash();
     };
     // --- the guard bar: one bar, two modes (confirm / notice+Undo) ---

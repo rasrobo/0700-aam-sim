@@ -9,6 +9,9 @@
  *     playing > 1 loop, switch to song B via the LEARN UI, playback
  *     running throughout — live state == B exactly and zero A-only
  *     (track, note) strikes are scheduled after the switch.
+ *   - §3f: a Moonlight state loaded via its own #s= share link (the
+ *     compact format carries no velocities) still strikes at the
+ *     reference's stored velocities; a non-song link gains none.
  *   - Transport non-regression: STOP halts, CLEAR empties.
  * Run:  NODE_PATH=<dir with puppeteer-core> node web/tests/playback.e2e.js
  */
@@ -297,6 +300,85 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         drumHits.length >= 8 && drumHits.every(e => near(e.vel * 127, drumExp[e.name], 1.5)),
         `n=${drumHits.length} vels=${[...new Set(drumHits.map(e => Math.round(e.vel * 127)))]}`);
     await page.click("#btn-stop");
+
+    // ---------- §3f: the shared-link path keeps §3e velocities ----------
+    // The compact #s= link carries bpm + cells only — no patternVels —
+    // and lpSyncHash rewrites the URL to that format after ANY load,
+    // so a followed link (or a plain reload) used to rebuild the song
+    // with a blank velocity lane: every note struck flat at 110, the
+    // exact pre-§3e sound, while the dropdown path measured clean.
+    // A link whose cells ARE the song's reference must restore the
+    // reference's velocities at load (lpRestoredVels in app.js).
+    await page.evaluate(() => {
+        const ref = window.LOOPPROOF_REFERENCES["fur-elise"].reference;
+        location.hash = "s=" + window.__loopproof.encode(ref);
+    });
+    await sleep(600);
+    await page.evaluate(() => {
+        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
+        location.hash = "s=" + window.__loopproof.encode(ref);
+    });
+    await sleep(600);
+    // The link round-trip sorts each cell's notes, so the restore is
+    // checked musically: same note sets, and every note carrying ITS
+    // OWN reference velocity (the zip is by pitch, not by position).
+    const linkEq = await page.evaluate(() => {
+        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
+        const st = window.__simState;
+        if (JSON.stringify(st.pattern) !== JSON.stringify(ref.pattern)) return "pattern differs";
+        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+            const a = st.patternNotes[t][s], b = ref.patternNotes[t][s];
+            if ((a == null) !== (b == null)) return `notes null-mismatch ${t},${s}`;
+            const vs = st.patternVels && st.patternVels[t][s];
+            if (a) {
+                const sa = [...a].sort((x, y) => x - y), sb = [...b].sort((x, y) => x - y);
+                if (JSON.stringify(sa) !== JSON.stringify(sb)) return `notes ${t},${s}`;
+                if (!vs || vs.length !== a.length) return `vels ${t},${s}`;
+                for (let i = 0; i < a.length; i++) {
+                    if (vs[i] !== ref.patternVels[t][s][b.indexOf(a[i])])
+                        return `vel ${t},${s} note ${a[i]}: ${vs[i]} != ${ref.patternVels[t][s][b.indexOf(a[i])]}`;
+                }
+            } else if (st.pattern[t][s]) {
+                if (JSON.stringify(vs) !== JSON.stringify(ref.patternVels[t][s]))
+                    return `drum vel ${t},${s}`;
+            }
+        }
+        return "ok";
+    });
+    check("moonlight: §3f link load restores the reference's patternVels",
+        linkEq === "ok", linkEq);
+    await page.evaluate(() => { window.__gateLog.length = 0; window.__velLog.length = 0; });
+    await page.click("#btn-play-start");
+    await sleep(5000); // > 1 loop at 54.1 BPM
+    const logL = await gateLog();
+    const velViolL = [];
+    for (const e of logL) {
+        const cell = velData.patternNotes[e.track][e.step];
+        const vs = velData.patternVels[e.track][e.step];
+        const idx = cell ? cell.indexOf(e.note) : -1;
+        if (idx < 0 || !vs || typeof vs[idx] !== "number" ||
+            !near(e.vel, vs[idx] / 127, 0.01)) {
+            velViolL.push(`${e.track}:${e.step}:${e.note}@${e.vel && e.vel.toFixed(3)}`);
+        }
+    }
+    check("moonlight: §3f link-loaded strikes at stored velocities (no flat 110)",
+        logL.length > 100 && velViolL.length === 0,
+        `strikes=${logL.length} violations=${velViolL.slice(0, 5)}`);
+    await page.click("#btn-stop");
+    // Negative control: a link whose cells match NO published state
+    // (one melody note changed) must not gain velocities from anywhere.
+    await page.evaluate(() => {
+        const ref = JSON.parse(JSON.stringify(
+            window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
+        ref.patternNotes[6][0] = [65];
+        location.hash = "s=" + window.__loopproof.encode(ref);
+    });
+    await sleep(600);
+    const foreignVels = await page.evaluate(() =>
+        window.__simState.patternVels.some((row) => row.some((c) =>
+            Array.isArray(c) && c.some((v) => typeof v === "number"))));
+    check("moonlight: §3f non-song link state gains no velocities",
+        foreignVels === false);
 
     // ---------- CLEAR non-regression ----------
     await page.evaluate(() => { window.__gateLog.length = 0; });
