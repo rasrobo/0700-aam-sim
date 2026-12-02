@@ -1,4 +1,4 @@
-# 0700-aam-sim (thumpbox-sim)
+# The KICK (0700-AAM) — a looping instrument you play in your browser
 
 ## 🎵 Came here to play? Start here
 
