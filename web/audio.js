@@ -163,7 +163,12 @@ class AudioEngine {
     // Mirrors upstream Kick's DrumSampler/samplerVoice (upstream/Kick/modules/engine/
     // objects/sampler): one voice per hit, gain from velocity, per-voice level and pan from
     // the program, pitch factor from the instrument's tuning. One-shot, as DrumSampler is.
-    _sampleVoice(name, velNorm, when, extraRate) {
+    // opts (sequencer playback only): {gateSec, chokeKey} — a gated voice gets a
+    // note-off (short fade + stop at gate end, like a key release), and a voice
+    // started under a chokeKey first chokes the previous voice under that key
+    // (a re-strike of the same pitch on the same track). Live pad strikes pass
+    // no opts and keep the plain one-shot behaviour.
+    _sampleVoice(name, velNorm, when, extraRate, opts) {
         const buf = this.samples && this.samples[name];
         if (!buf) return null;
         const mix = (this.sampleMix && this.sampleMix[name]) || { gain: 1.0, pan: 0.0 };
@@ -180,8 +185,41 @@ class AudioEngine {
         }
         src.connect(g);
         node.connect(this.filterNode);
-        src.start(Math.max(this.ctx.currentTime, when == null ? 0 : when));
+        const t0 = Math.max(this.ctx.currentTime, when == null ? 0 : when);
+        if (opts && opts.chokeKey) {
+            if (!this._gatedVoices) this._gatedVoices = {};
+            const prev = this._gatedVoices[opts.chokeKey];
+            if (prev) this._chokeVoice(prev, t0);
+            const voice = { src, gain: g };
+            this._gatedVoices[opts.chokeKey] = voice;
+            src.onended = () => {
+                if (this._gatedVoices[opts.chokeKey] === voice) {
+                    delete this._gatedVoices[opts.chokeKey];
+                }
+            };
+        }
+        if (opts && isFinite(opts.gateSec) && opts.gateSec > 0) {
+            // Note-off: hold the level until just before the gate end, then a
+            // ~15 ms fade to zero and stop — the score's sustain for this
+            // layer, enforced by the engine instead of the sample's tail.
+            const tEnd = t0 + opts.gateSec;
+            const tFade = Math.max(t0, tEnd - 0.015);
+            g.gain.setValueAtTime(g.gain.value, tFade);
+            g.gain.linearRampToValueAtTime(0.0001, tEnd);
+            try { src.stop(tEnd + 0.05); } catch (e) { /* already stopped */ }
+        }
+        src.start(t0);
         return src;
+    }
+
+    _chokeVoice(voice, t) {
+        try {
+            const g = voice.gain.gain;
+            g.cancelScheduledValues(t);
+            g.setValueAtTime(g.value, t);
+            g.linearRampToValueAtTime(0.0001, t + 0.015);
+            voice.src.stop(t + 0.05);
+        } catch (e) { /* voice already ended */ }
     }
 
     scheduleSample(name, when, velNorm) {
@@ -194,17 +232,21 @@ class AudioEngine {
     // sample plays unshifted — a rate shift of +6..+13 semitones warps the voice, so a
     // native-pitch sample always wins over the pad's keygroup shift. Kits without a
     // "noteSamples" section behave exactly as before.
-    schedulePitch(padIndex, midiNote, when, velNorm) {
+    // opts: {gateSec} — the sequencer passes the current layer's gate; the voice
+    // is then also choked by (and chokes) a re-strike of the same pitch on the
+    // same track. No opts = the historical ungated one-shot.
+    schedulePitch(padIndex, midiNote, when, velNorm, opts) {
+        const o = opts ? { gateSec: opts.gateSec, chokeKey: "p" + padIndex + ":" + midiNote } : null;
         const exact = (this.noteSamples || {})[midiNote];
         if (exact && this.samples && this.samples[exact]) {
-            return !!this._sampleVoice(exact, velNorm, when, 1);
+            return !!this._sampleVoice(exact, velNorm, when, 1, o);
         }
         const name = this.samplePads && this.samplePads[padIndex];
         if (!name) return false;
         const roots = this.sampleNotes || {};
         const root = roots[padIndex];
         const semis = (root == null) ? 0 : (midiNote - root);
-        return !!this._sampleVoice(name, velNorm, when, Math.pow(2, semis / 12));
+        return !!this._sampleVoice(name, velNorm, when, Math.pow(2, semis / 12), o);
     }
 
     playSample(name, velNorm) {

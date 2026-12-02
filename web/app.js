@@ -1061,8 +1061,13 @@ document.addEventListener("DOMContentLoaded", () => {
                             audio.sampleNotes && audio.sampleNotes[track] != null) {
                             // Keygroup notes recorded by overdub: loop them
                             // back at their recorded pitches (chords too).
+                            // Gated at the layer's sustain (see the layer
+                            // context above) with the melody track lifted.
                             const notes = Array.isArray(pitched) ? pitched : [pitched];
-                            notes.forEach(n => audio.schedulePitch(track, n, null, 110 / 127.0));
+                            const gateSec = lpGateSteps(track, step) * (stepTimeMs / 1000);
+                            const vel = (110 / 127.0) *
+                                (lpLayerCtx && lpLayerCtx.lead.has(track) ? LP_LEAD_GAIN : 1);
+                            notes.forEach(n => audio.schedulePitch(track, n, null, vel, { gateSec }));
                             const padEl = padElements[track];
                             if (padEl) {
                                 padEl.classList.add("hit");
@@ -1862,6 +1867,53 @@ document.addEventListener("DOMContentLoaded", () => {
         "Melodic D4", "Melodic E4", "Melodic F#4", "Bass F#1", "Bass E1",
         "Bass G#1", "Stab"];
     const lpRefs = window.LOOPPROOF_REFERENCES || null;
+    // ---- Playback layer context: gating + lead staging ----
+    // When a LEARN song's state is in the machine, the sequencer gates
+    // each pitched voice at its layer's sustain — the reference's
+    // "gates" map (loop steps, from the verified score's sustain
+    // bands) — instead of letting every sample ring its full length
+    // across bar lines, and lifts the song's dedicated melody track
+    // so the lead reads as the lead. Any state that is not a known
+    // song state (the factory loop, the player's own building) gets
+    // the engine default gate and no lift.
+    const LP_DEFAULT_GATE_STEPS = 2;
+    const LP_LEAD_GAIN = 1.5;
+    let lpLayerCtx = null; // {gates: {...}, lead: Set<track>}
+    const lpSetLayerContext = (slug) => {
+        const song = lpRefs && slug ? lpRefs[slug] : null;
+        if (!song) { lpLayerCtx = null; return; }
+        const lead = new Set();
+        for (const [t, role] of Object.entries(song.roles || {})) {
+            // A dedicated melody track only: a shared track that also
+            // carries the chords/picking (Rising Sun's track 8) is
+            // staged by its gates, not lifted wholesale.
+            if (/melody/i.test(role) && !/chords/i.test(role)) lead.add(Number(t));
+        }
+        lpLayerCtx = { gates: song.gates || {}, lead };
+    };
+    const lpGateSteps = (track, step) => {
+        const g = lpLayerCtx && lpLayerCtx.gates[String(track)];
+        if (typeof g === "number") return g;
+        if (g && typeof g === "object") {
+            const v = step % 2 === 0 ? g.even : g.odd;
+            if (typeof v === "number") return v;
+        }
+        return LP_DEFAULT_GATE_STEPS;
+    };
+    const lpIdentifySong = (snap) => {
+        // The song whose reference or a start state equals this
+        // snapshot, else null — restores the layer context for states
+        // that arrive via a shared #s= link or the Stages panel.
+        if (!lpRefs || !snap) return null;
+        const want = lpEncode(snap);
+        for (const [slug, song] of Object.entries(lpRefs)) {
+            if (lpEncode(song.reference) === want) return slug;
+            for (const st of song.starts) {
+                if (lpEncode(st.state) === want) return slug;
+            }
+        }
+        return null;
+    };
     const lpSnapshot = () => JSON.parse(JSON.stringify({
         bpm: state.bpm, pattern: state.pattern,
         patternNotes: state.patternNotes }));
@@ -1968,6 +2020,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const lpDoApply = (snap) => {
         lpApply(JSON.parse(JSON.stringify(snap)));
         lpLastLoaded = JSON.parse(JSON.stringify(snap));
+        lpSetLayerContext(lpIdentifySong(snap));
         lpSyncHash();
     };
     // --- the guard bar: one bar, two modes (confirm / notice+Undo) ---
@@ -1989,6 +2042,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!lpStashSnap) { lpBarHide(); return; }
         lpApply(JSON.parse(JSON.stringify(lpStashSnap)));
         lpLastLoaded = null; // the restored loop is the player's own work again
+        lpSetLayerContext(null);
         lpSyncHash();
         lpBarHide();
     };
@@ -2206,7 +2260,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (panel) panel.style.display = "none";
     }
     window.__loopproof = { snapshot: lpSnapshot, apply: lpApply,
-        encode: lpEncode, decode: lpDecode, diff: lpDiff, check: lpRunCheck };
+        encode: lpEncode, decode: lpDecode, diff: lpDiff, check: lpRunCheck,
+        setLayerContext: lpSetLayerContext, identifySong: lpIdentifySong };
     aamInitPlayerUI();
     window.__aamPlayers = {
         current: () => ({ ...aamCurrentPlayer() }),

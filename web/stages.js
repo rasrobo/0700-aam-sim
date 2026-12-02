@@ -384,6 +384,10 @@ document.addEventListener("DOMContentLoaded", () => {
             backing: null, practiceBpm: song.reference.bpm,
             cleanLoops: 0, ghosts: false, prevStep: 0,
         };
+        // The session's states go through LP.apply, which carries no
+        // song identity — set the playback layer context (gates + lead
+        // staging) for this song explicitly.
+        if (LP.setLayerContext) LP.setLayerContext(slug);
         const saved = loadProgress()[slug];
         let resumed = false;
         if (saved && saved.accumulated) {

@@ -1,0 +1,210 @@
+/**
+ * End-to-end test for the playback fix (gating + lead staging) in
+ * web/audio.js + web/app.js, against the real page in headless Chrome:
+ *   - LEARN loads carry per-layer gates: schedulePitch receives the
+ *     gate (seconds) from the song's gates map x the step duration,
+ *     and the dedicated melody track is velocity-lifted.
+ *   - Rising Sun's corrected data (R3/R4/R5) is what LEARN loads.
+ *   - LEARN->LEARN switching mid-playback (the DAGMAS method): song A
+ *     playing > 1 loop, switch to song B via the LEARN UI, playback
+ *     running throughout — live state == B exactly and zero A-only
+ *     (track, note) strikes are scheduled after the switch.
+ *   - Transport non-regression: STOP halts, CLEAR empties.
+ * Run:  NODE_PATH=<dir with puppeteer-core> node web/tests/playback.e2e.js
+ */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+let puppeteer;
+try { puppeteer = require("puppeteer-core"); }
+catch (e) { puppeteer = require("/tmp/harness/node_modules/puppeteer-core"); }
+
+const WEB = path.join(__dirname, "..");
+const CHROME = process.env.CHROME || "/home/hatch/.cache/puppeteer/chrome/linux-157.0.8103.78/chrome-linux64/chrome";
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".png": "image/png" };
+
+let failures = 0;
+function check(name, ok, detail) {
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+    if (!ok) failures++;
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+(async () => {
+    const server = http.createServer((req, res) => {
+        const p = path.join(WEB, decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, "") || "index.html");
+        fs.readFile(p, (err, data) => {
+            if (err) { res.writeHead(404); res.end(); return; }
+            res.writeHead(200, { "Content-Type": MIME[path.extname(p)] || "application/octet-stream" });
+            res.end(data);
+        });
+    });
+    await new Promise(r => server.listen(8907, "127.0.0.1", r));
+
+    const browser = await puppeteer.launch({
+        executablePath: CHROME, headless: "new",
+        args: ["--no-sandbox", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--no-proxy-server"],
+    });
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", e => errors.push("pageerror: " + e.message));
+    page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+
+    // Instrument schedulePitch on the prototype before the page's own
+    // scripts create the engine instance.
+    await page.evaluateOnNewDocument(() => {
+        window.__gateLog = [];
+        const poll = () => {
+            if (window.AudioEngine && !window.__gateWrapped) {
+                window.__gateWrapped = true;
+                const proto = window.AudioEngine.prototype;
+                const orig = proto.schedulePitch;
+                proto.schedulePitch = function (pad, note, when, vel, opts) {
+                    window.__gateLog.push({ track: pad, note, vel, gateSec: opts ? opts.gateSec : null });
+                    return orig.call(this, pad, note, when, vel, opts);
+                };
+            } else if (!window.AudioEngine) setTimeout(poll, 5);
+        };
+        poll();
+    });
+
+    await page.goto("http://127.0.0.1:8907/index.html", { waitUntil: "networkidle2", timeout: 60000 });
+    await page.waitForFunction(() => window.__simState &&
+        document.querySelectorAll("#lp-song option").length >= 5, { timeout: 20000 });
+    check("setup: page + LEARN mounted (5 songs)", true);
+
+    const snapEq = (slug) => page.evaluate((s) => {
+        const ref = window.LOOPPROOF_REFERENCES[s].reference;
+        const st = window.__simState;
+        return JSON.stringify(st.pattern) === JSON.stringify(ref.pattern) &&
+               JSON.stringify(st.patternNotes) === JSON.stringify(ref.patternNotes) &&
+               Math.abs(st.bpm - ref.bpm) < 0.06;
+    }, slug);
+    const gateLog = () => page.evaluate(() => window.__gateLog.splice(0));
+    const stepDur = (bpm) => (60000 / bpm) / 4 / 1000;
+
+    // ---------- Canon Part 2: gates + lead lift ----------
+    await page.select("#lp-song", "canon-in-d-part-2");
+    await sleep(300);
+    check("canon p2: selector load applies the reference exactly", await snapEq("canon-in-d-part-2"));
+    await page.evaluate(() => { window.__gateLog.length = 0; });
+    await page.click("#btn-play-start");
+    await sleep(6000); // > 1 full loop at 45 BPM (5.33 s)
+    const log1 = await gateLog();
+    const sd45 = stepDur(45);
+    const t6 = log1.filter(e => e.track === 6);
+    const t8 = log1.filter(e => e.track === 8);
+    const t12 = log1.filter(e => e.track === 12);
+    check("canon p2: melody strikes gated at 2.4 steps",
+        t6.length >= 4 && t6.every(e => near(e.gateSec, 2.4 * sd45, 0.02)),
+        `n=${t6.length} gates=${[...new Set(t6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    check("canon p2: melody velocity lifted x1.5",
+        t6.length >= 4 && t6.every(e => near(e.vel, (110 / 127) * 1.5, 0.01)),
+        `vel=${t6.length ? t6[0].vel.toFixed(3) : "none"}`);
+    check("canon p2: chords/sparkle gates = {2.3, 1.4} steps, no lift",
+        t8.length >= 8 &&
+        [...new Set(t8.map(e => +e.gateSec.toFixed(3)))].every(v => near(v, 2.3 * sd45, 0.02) || near(v, 1.4 * sd45, 0.02)) &&
+        t8.every(e => near(e.vel, 110 / 127, 0.01)),
+        `gates=${[...new Set(t8.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    check("canon p2: bass gated at 3.6 steps",
+        t12.length >= 4 && t12.every(e => near(e.gateSec, 3.6 * sd45, 0.02)),
+        `n=${t12.length}`);
+
+    // ---------- LEARN->LEARN switching mid-playback (DAGMAS method) ----------
+    const canonOnly = await page.evaluate(() => {
+        const pairs = (slug) => {
+            const ref = window.LOOPPROOF_REFERENCES[slug].reference;
+            const out = new Set();
+            ref.patternNotes.forEach((row, t) => row.forEach(c => {
+                if (c != null) (Array.isArray(c) ? c : [c]).forEach(n => out.add(t + ":" + n));
+            }));
+            return out;
+        };
+        const a = pairs("canon-in-d-part-2"), b = pairs("fur-elise");
+        return [...a].filter(p => !b.has(p));
+    });
+    await page.evaluate(() => { window.__gateLog.length = 0; });
+    await page.select("#lp-song", "fur-elise"); // playback running throughout
+    let switched = false;
+    for (let i = 0; i < 30 && !switched; i++) { switched = await snapEq("fur-elise"); if (!switched) await sleep(100); }
+    check("switch: live state == Für Elise reference exactly, mid-playback", switched);
+    const mark = await page.evaluate(() => window.__gateLog.length);
+    await sleep(6000); // > 1 full Für loop
+    const postSwitch = await page.evaluate((m) => window.__gateLog.slice(m), mark);
+    const bleed = postSwitch.filter(e => canonOnly.includes(e.track + ":" + e.note));
+    check("switch: zero Canon-only (track,note) strikes scheduled after the switch",
+        bleed.length === 0, `post-switch strikes=${postSwitch.length} bleed=${bleed.length}`);
+    await page.click("#btn-stop");
+    await sleep(200);
+    const stepA = await page.evaluate(() => window.__simState.currentStep);
+    await sleep(800);
+    const stepB = await page.evaluate(() => window.__simState.currentStep);
+    check("transport: STOP halts the sequencer", stepA === stepB, `step ${stepA} -> ${stepB}`);
+
+    // ---------- Rising Sun: R3/R4/R5 in the loaded data ----------
+    await page.select("#lp-song", "house-of-the-rising-sun");
+    await sleep(300);
+    const rising = await page.evaluate(() => {
+        const st = window.__simState;
+        return {
+            snare: st.pattern[1].map((v, s) => v ? s : -1).filter(s => s >= 0),
+            b2: st.patternNotes[12][2], b3: st.patternNotes[12][3],
+            b10: st.patternNotes[12][10], b11: st.patternNotes[12][11],
+        };
+    });
+    check("rising: R5 snare restored at steps [4, 12]",
+        JSON.stringify(rising.snare) === "[4,12]", JSON.stringify(rising.snare));
+    check("rising: R3/R4 bass roots back on their steps",
+        JSON.stringify(rising.b2) === "[48]" && JSON.stringify(rising.b3) === "[43]" &&
+        JSON.stringify(rising.b10) === "[40]" && JSON.stringify(rising.b11) === "[47]",
+        JSON.stringify(rising));
+
+    // ---------- Moonlight: triplet gate + melody lift ----------
+    await page.select("#lp-song", "moonlight-sonata");
+    await sleep(300);
+    check("moonlight: selector load applies the reference exactly", await snapEq("moonlight-sonata"));
+    await page.evaluate(() => { window.__gateLog.length = 0; });
+    await page.click("#btn-play-start");
+    await sleep(5000); // > 1 loop at 54.1 BPM (4.43 s)
+    const logM = await gateLog();
+    const sdM = stepDur(54.1);
+    const m15 = logM.filter(e => e.track === 15);
+    const m6 = logM.filter(e => e.track === 6);
+    check("moonlight: triplets gated at 1.2 steps",
+        m15.length >= 8 && m15.every(e => near(e.gateSec, 1.2 * sdM, 0.02)),
+        `n=${m15.length} gates=${[...new Set(m15.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
+    check("moonlight: melody gated at 7.8 steps and lifted",
+        m6.length >= 4 && m6.every(e => near(e.gateSec, 7.8 * sdM, 0.02) && near(e.vel, (110 / 127) * 1.5, 0.01)),
+        `n=${m6.length}`);
+    await page.click("#btn-stop");
+
+    // ---------- CLEAR non-regression ----------
+    await page.evaluate(() => { window.__gateLog.length = 0; });
+    // #btn-clear-seq lives in the sequencer panel (hidden until that
+    // view is open) — dispatch its click directly; the guard + wipe
+    // path under test is the handler, not the panel tab.
+    await page.evaluate(() => document.getElementById("btn-clear-seq").click());
+    await sleep(300);
+    const guardShown = await page.evaluate(() =>
+        !document.getElementById("loop-notice").classList.contains("hidden"));
+    if (guardShown) { await page.click("#loop-notice-primary"); await sleep(300); }
+    const hits = await page.evaluate(() => window.__simState.pattern.flat().filter(Boolean).length);
+    check("transport: CLEAR empties the machine", hits === 0, `hits=${hits} guard=${guardShown}`);
+
+    // Baseline (verified against unmodified upstream-main on the same
+    // local server): three console errors are pre-existing artefacts —
+    // an https fetch (analytics) failing locally, the hardware-bridge
+    // WebSocket ws://127.0.0.1:8080 being absent, and one 404. Only
+    // pageerrors (JS exceptions) and NEW console errors fail here.
+    const baseline = [/ERR_SSL_PROTOCOL_ERROR/, /ws:\/\/127\.0\.0\.1:8080/, /404 \(Not Found\)/];
+    const newErrors = errors.filter(e => !baseline.some(r => r.test(e)));
+    check("no page errors beyond the local-server baseline", newErrors.length === 0,
+        newErrors.slice(0, 3).join(" | "));
+
+    await browser.close();
+    server.close();
+    console.log(failures ? `\n${failures} FAILURE(S)` : "\nALL PLAYBACK CHECKS PASS");
+    process.exit(failures ? 1 : 0);
+})().catch(e => { console.error("E2E crashed:", e); process.exit(2); });
