@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Play the 0700-AAM — The Musician's Guide · LoopProof</title>
+<meta name="description" content="The musician's guide to the 0700-AAM looping machine, free in your browser: sixteen pads, loops built one layer at a time, melodies with 16 LEVEL, and real songs to learn. No install, no account.">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MBCTD11QIJ9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MBCTD11QIJ9');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Staatliches&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --stage: #0b0e14;
+    --stage-2: #11141d;
+    --panel: #171a24;
+    --panel-edge: #262b3a;
+    --ink: #e8ecf3;
+    --dim: #9aa4b2;
+    --amber: #ffb608;
+    --cyan: #00d2ff;
+    --red: #ff3344;
+    --green: #2ee06f;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--stage); color: var(--ink);
+    font-family: "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.65; font-size: 17px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Headings: Staatliches — the house standard (Stephan, 2026-11-30) */
+  h1, h2, h3 {
+    font-family: "Staatliches", "Inter", sans-serif; font-weight: 400;
+    text-transform: uppercase; letter-spacing: .02em; line-height: 1.05;
+    margin: 0;
+  }
+  a { color: var(--cyan); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 22px; }
+
+  /* ---------- top strip ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 16px 0 0;
+  }
+  .mark {
+    font-family: "Staatliches", sans-serif; font-size: 15px;
+    letter-spacing: .35em; text-transform: uppercase; color: var(--amber);
+  }
+  .mark small { color: var(--dim); letter-spacing: .2em; }
+  .backlink { font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .backlink:hover { text-decoration: underline; }
+
+  /* ---------- hero ---------- */
+  .hero { text-align: center; padding: 34px 0 8px; }
+  .hero h1 { font-size: clamp(52px, 11vw, 92px); margin: 10px 0 6px; }
+  .hero h1 .thin { color: var(--amber); }
+  .hero .sub {
+    font-size: clamp(17px, 2.6vw, 21px); color: var(--dim);
+    max-width: 620px; margin: 0 auto 26px;
+  }
+  .hero .sub strong { color: var(--ink); font-weight: 600; }
+
+  /* The stage: Three.js canvas mounts here. The CSS pad grid behind it
+     is the no-WebGL fallback — if the scene never loads, the stage
+     still shows a lit 4x4 pad grid and the page reads perfectly. */
+  .stage {
+    position: relative; height: 340px; margin: 6px auto 8px;
+    max-width: 760px; border-radius: 18px; overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #1a2030 0%, var(--stage-2) 55%, var(--stage) 100%);
+    border: 1px solid var(--panel-edge);
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .stage canvas { display: block; position: relative; z-index: 2; cursor: pointer; }
+  .fallback-grid {
+    position: absolute; inset: 0; z-index: 1;
+    display: grid; place-content: center;
+    grid-template-columns: repeat(4, 64px); grid-auto-rows: 64px; gap: 12px;
+  }
+  .fallback-grid i {
+    border-radius: 12px; background: #20242f;
+    border: 1px solid #2c3244;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.05), 0 6px 14px rgba(0,0,0,.4);
+  }
+  .fallback-grid i:nth-child(1), .fallback-grid i:nth-child(6),
+  .fallback-grid i:nth-child(11), .fallback-grid i:nth-child(16) {
+    background: #3a2c07; border-color: #6b5410;
+    box-shadow: 0 0 22px rgba(255,182,8,.35), inset 0 2px 0 rgba(255,255,255,.08);
+  }
+  .fallback-grid i:nth-child(4), .fallback-grid i:nth-child(13) {
+    background: #07303d; border-color: #0e5a73;
+    box-shadow: 0 0 22px rgba(0,210,255,.30), inset 0 2px 0 rgba(255,255,255,.08);
+  }
+  .stage-hint {
+    text-align: center; color: var(--dim); font-size: 13.5px; margin: 2px 0 0;
+  }
+
+  .cta-row {
+    display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+    margin: 26px 0 4px;
+  }
+  .btn {
+    display: inline-block; padding: 14px 26px; border-radius: 8px;
+    font-weight: 700; font-size: 16px; text-decoration: none;
+    letter-spacing: .01em; transition: transform .08s ease, background .15s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--amber); color: #191204; }
+  .btn-primary:hover { background: #ffc82e; }
+  .btn-ghost {
+    background: transparent; color: var(--ink);
+    border: 1px solid var(--panel-edge);
+  }
+  .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+  .fineprint { text-align: center; color: var(--dim); font-size: 14px; margin: 10px 0 0; }
+
+  /* ---------- sections ---------- */
+  section.block { padding: 52px 0 6px; }
+  .kicker {
+    font-family: "Staatliches", sans-serif; font-size: 14px;
+    letter-spacing: .3em; text-transform: uppercase; color: var(--cyan);
+    margin-bottom: 8px;
+  }
+  section.block h2 { font-size: clamp(32px, 6vw, 46px); margin-bottom: 14px; }
+  section.block p { margin: 0 0 16px; color: #cdd5e0; max-width: 68ch; }
+  section.block p strong, section.block li strong { color: var(--ink); }
+  .card {
+    background: var(--panel); border: 1px solid var(--panel-edge);
+    border-radius: 14px; padding: 22px 24px; margin: 20px 0;
+  }
+  .card h3 { font-size: 24px; margin-bottom: 8px; color: var(--amber); }
+  .card p:last-child { margin-bottom: 0; }
+  ul.tight { margin: 0 0 16px; padding-left: 22px; color: #cdd5e0; }
+  ul.tight li { margin-bottom: 8px; }
+
+  /* keyboard diagram */
+  .keys { margin: 22px 0 6px; }
+  .keyrow {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .keyrow .pads { display: flex; gap: 8px; }
+  kbd {
+    display: inline-grid; place-content: center;
+    width: 52px; height: 52px; border-radius: 10px;
+    background: linear-gradient(180deg, #262b38, #181c26);
+    border: 1px solid #343b4f; border-bottom-width: 3px;
+    color: var(--ink); font-family: "Inter", sans-serif;
+    font-size: 19px; font-weight: 700;
+    box-shadow: 0 4px 10px rgba(0,0,0,.35);
+  }
+  .keyrow .what { color: var(--dim); font-size: 15px; }
+  .keyrow .what b { color: var(--ink); font-weight: 600; }
+  .keyrow.hot kbd { border-color: #6b5410; }
+  .keyrow.cool kbd { border-color: #0e5a73; }
+
+  /* first-minute steps */
+  ol.steps { counter-reset: step; list-style: none; margin: 18px 0; padding: 0; }
+  ol.steps li {
+    counter-increment: step; position: relative;
+    padding: 4px 0 18px 58px; color: #cdd5e0;
+  }
+  ol.steps li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 0;
+    width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-content: center;
+    font-family: "Staatliches", sans-serif; font-size: 20px;
+    color: #191204; background: var(--amber);
+  }
+  ol.steps li strong { color: var(--ink); }
+
+  .transport-keys { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .transport-keys .tk {
+    background: var(--stage-2); border: 1px solid var(--panel-edge);
+    border-radius: 8px; padding: 8px 14px; font-size: 14.5px; color: var(--dim);
+  }
+  .transport-keys .tk b { color: var(--ink); }
+
+  .songs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+  .song {
+    background: var(--panel); border: 1px solid var(--panel-edge);
+    border-radius: 12px; padding: 16px 18px;
+  }
+  .song h3 { font-size: 21px; color: var(--ink); margin-bottom: 4px; }
+  .song p { font-size: 14.5px; color: var(--dim); margin: 0; }
+
+  footer {
+    margin-top: 64px; padding: 26px 0 40px;
+    border-top: 1px solid var(--panel-edge);
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    color: var(--dim); font-size: 13.5px;
+  }
+  footer a { color: var(--dim); }
+  footer a:hover { color: var(--cyan); }
+
+  @media (max-width: 560px) {
+    .stage { height: 262px; }
+    .fallback-grid { grid-template-columns: repeat(4, 48px); grid-auto-rows: 48px; gap: 9px; }
+    kbd { width: 44px; height: 44px; font-size: 16px; }
+    section.block { padding-top: 40px; }
+    .card { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="mark">0700-AAM <small>· THE GUIDE</small></div>
+    <a class="backlink" href="../">← Open the simulator</a>
+  </div>
+
+  <header class="hero">
+    <h1>How to play<br><span class="thin">the 0700-AAM</span></h1>
+    <p class="sub">This is the home of a playable instrument: the <strong>0700-AAM</strong> —
+      the looping machine from the LoopProof song tutorials — running free in your browser.
+      <strong>No install, no account.</strong> Open the simulator and start hitting pads.</p>
+    <div class="stage" id="stage" aria-hidden="true">
+      <div class="fallback-grid" id="fallback-grid">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+    </div>
+    <p class="stage-hint">That grid is alive — tap a pad. Then go play the real thing:</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="../">▶ Open the simulator</a>
+      <a class="btn btn-ghost" href="https://rasrobo.github.io/loopproof-recipes/">Free song recipes</a>
+    </div>
+    <p class="fineprint">Plays best on a computer — your keyboard is half the instrument. Sound on.</p>
+  </header>
+
+  <section class="block" id="pads">
+    <div class="kicker">Start here</div>
+    <h2>The pads are the instrument</h2>
+    <p>Sixteen pads, each with its own labelled sound — drums, bass, piano and more.
+      Click or tap them to play. On a computer, your keyboard plays them too:
+      four rows of keys are the four rows of pads.</p>
+    <div class="keys" role="img" aria-label="Keyboard map: the rows 1 2 3 4, Q W E R, A S D F and Z X C V play the sixteen pads.">
+      <div class="keyrow hot">
+        <span class="pads"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span>
+        <span class="what"><b>Pads 13–16</b> — synth bass notes: C, E♭, F, G</span>
+      </div>
+      <div class="keyrow">
+        <span class="pads"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd></span>
+        <span class="what"><b>Pads 9–12</b> — rim, shaker, crash, ride</span>
+      </div>
+      <div class="keyrow">
+        <span class="pads"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd></span>
+        <span class="what"><b>Pads 5–8</b> — clap, low tom, mid tom, hi tom</span>
+      </div>
+      <div class="keyrow cool">
+        <span class="pads"><kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd></span>
+        <span class="what"><b>Pads 1–4</b> — kick, snare, closed hat, open hat</span>
+      </div>
+    </div>
+    <p>The simulator's <strong>KEY MAP</strong> button lists every shortcut —
+      those four rows are the ones your fingers need first.</p>
+  </section>
+
+  <section class="block" id="loop">
+    <div class="kicker">The whole idea</div>
+    <h2>Build a loop, one layer at a time</h2>
+    <p>Press <strong>PLAY</strong>, then light <strong>REC</strong> or <strong>OVERDUB</strong>
+      and strike pads while the pattern runs — every hit is written into the loop at the
+      current step. Drums first, then chords, then bass, pass by pass.
+      <strong>CLEAR</strong> wipes the slate clean.</p>
+    <div class="card">
+      <h3>Waking up the machine</h3>
+      <p>The simulator wakes up with a little demo loop already loaded —
+        “When the Saints Go Marching In”. Press <strong>PLAY</strong> to hear it,
+        then <strong>CLEAR</strong> and build one of your own.</p>
+    </div>
+    <div class="transport-keys">
+      <span class="tk"><b>Space</b> — Play / Stop</span>
+      <span class="tk"><b>Shift + R</b> — Record on/off</span>
+      <span class="tk"><b>T</b> — Touch strip tap</span>
+    </div>
+  </section>
+
+  <section class="block" id="first-minute">
+    <div class="kicker">Try it now</div>
+    <h2>Your first minute</h2>
+    <ol class="steps">
+      <li><strong>Open the sim</strong> and press <strong>PLAY</strong>.</li>
+      <li><strong>Tap out a drum pattern</strong> on the pads — kick and snare first.</li>
+      <li>Light <strong>OVERDUB</strong> and <strong>add a bass line</strong> over the top.</li>
+      <li>Hit <strong>16 LEVEL</strong> on a piano pad and <strong>play a melody</strong> over everything.</li>
+    </ol>
+    <p>That's a song, built the LoopProof way.</p>
+    <div class="cta-row" style="justify-content:flex-start">
+      <a class="btn btn-primary" href="../">▶ Try it in the simulator</a>
+    </div>
+  </section>
+
+  <section class="block" id="melodies">
+    <div class="kicker">Melodies</div>
+    <h2>Play melodies with 16 LEVEL</h2>
+    <p>Strike a melodic or bass pad, press <strong>16 LEVEL</strong>, and that one sound
+      spreads across all 16 pads as pitched notes — a keyboard under your fingers,
+      with the <strong>root note on Pad 5</strong>. What you play records into the loop
+      at pitch. Press <strong>16 LEVEL</strong> again to return to one-shot pads.</p>
+  </section>
+
+  <section class="block" id="shape">
+    <div class="kicker">Make it yours</div>
+    <h2>Shape the sound</h2>
+    <ul class="tight">
+      <li><strong>The LCD step grid</strong> shows your 16-step pattern as it plays —
+        watch your loop think.</li>
+      <li><strong>Four Q-Link knobs</strong> bend cutoff, resonance, decay and tuning —
+        drag them while the loop runs.</li>
+      <li><strong>The touch strip and jog wheel</strong> are there to explore —
+        tap the strip, spin the wheel, see what moves.</li>
+    </ul>
+  </section>
+
+  <section class="block" id="learn">
+    <div class="kicker">Real songs</div>
+    <h2>Learn a song, step by step</h2>
+    <p>The <strong>LEARN</strong> panel under the machine is where the tutorials live.
+      Pick a song and its finished loop loads into the machine — press <strong>PLAY</strong>
+      to hear where you're headed. Following a LoopProof tutorial? Load a
+      <strong>Start</strong> link to begin at the start of any step, build the loop
+      yourself, then hit <strong>Check my result</strong> to compare your loop
+      against the reference from the video.</p>
+    <div class="songs">
+      <div class="song"><h3>Für Elise</h3><p>The classic, rebuilt as a loop.</p></div>
+      <div class="song"><h3>House of the Rising Sun</h3><p>Arpeggios that teach your fingers the grid.</p></div>
+      <div class="song"><h3>Canon in D</h3><p>Parts 1 &amp; 2 — chords first, then the melody.</p></div>
+      <div class="song"><h3>Moonlight Sonata</h3><p>The newest recipe in the library.</p></div>
+    </div>
+    <p>Every song is a free written recipe too — every pad, every step, in order —
+      in the LoopProof recipes library.</p>
+    <div class="cta-row" style="justify-content:flex-start">
+      <a class="btn btn-primary" href="https://rasrobo.github.io/loopproof-recipes/">Browse the free recipes</a>
+      <a class="btn btn-ghost" href="../">Open the simulator</a>
+    </div>
+  </section>
+
+  <footer>
+    <span>© 2026 LoopProof</span>
+    <span><a href="../">Simulator</a> · <a href="https://rasrobo.github.io/loopproof-recipes/">Recipes</a></span>
+  </footer>
+
+</div>
+
+<script>
+  // Load Three.js once (same pattern as the house site template).
+  // Decoration only: if it fails to load or WebGL is unavailable, the
+  // CSS pad grid behind the canvas stays lit and nothing else changes.
+  loadThree(initStage);
+
+  function loadThree(cb) {
+    if (window.THREE) { cb(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';
+    s.onload = cb;
+    s.onerror = function () { /* stage keeps its CSS grid */ };
+    document.head.appendChild(s);
+  }
+
+  // The living pad grid: a 4x4 grid of pads on a dark stage. A 16-step
+  // loop plays across it — kick, snare, hats and bass in a fixed little
+  // groove — each hit flashing its pad and decaying like a real pad LED.
+  // The rig leans gently toward your pointer; tapping a pad fires it
+  // and ripples its neighbours. Lightweight by design: 16 boxes,
+  // capped pixel ratio, paused when hidden or off-screen.
+  function initStage() {
+    if (!window.THREE) return;
+    var holder = document.getElementById('stage');
+    var fallback = document.getElementById('fallback-grid');
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (e) { return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setSize(holder.clientWidth, holder.clientHeight);
+    holder.appendChild(renderer.domElement);
+    if (fallback) fallback.style.display = 'none';
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(34, holder.clientWidth / holder.clientHeight, 0.1, 100);
+    camera.position.set(0, 5.4, 7.6);
+    camera.lookAt(0, 0, 0.2);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    var key = new THREE.DirectionalLight(0xfff1d6, 0.9);
+    key.position.set(3, 6, 4);
+    scene.add(key);
+    var rim = new THREE.DirectionalLight(0x00d2ff, 0.35);
+    rim.position.set(-4, 3, -3);
+    scene.add(rim);
+
+    // Stage floor: a dark slab the pads sit on.
+    var slab = new THREE.Mesh(
+      new THREE.BoxGeometry(7.6, 0.35, 7.6),
+      new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.9, metalness: 0.1 }));
+    slab.position.y = -0.55;
+    scene.add(slab);
+
+    var rig = new THREE.Group();
+    scene.add(rig);
+
+    // Pad colours echo the machine: amber, cyan, red, green accents on
+    // charcoal pads. flash[i] is the pad's current LED energy, 0..1.
+    var ACCENTS = [0xffb608, 0x00d2ff, 0xff3344, 0x2ee06f];
+    var pads = [], flash = [];
+    var geo = new THREE.BoxGeometry(1.42, 0.34, 1.42);
+    for (var r = 0; r < 4; r++) {
+      for (var c = 0; c < 4; c++) {
+        var i = r * 4 + c;
+        var mat = new THREE.MeshStandardMaterial({
+          color: 0x232733, roughness: 0.55, metalness: 0.25,
+          emissive: ACCENTS[i % 4], emissiveIntensity: 0
+        });
+        var pad = new THREE.Mesh(geo, mat);
+        pad.position.set((c - 1.5) * 1.72, 0, (r - 1.5) * 1.72);
+        pad.userData.index = i;
+        rig.add(pad);
+        pads.push(pad);
+        flash.push(0);
+      }
+    }
+    // The groove, as pad indices per step (16 steps). Pads are numbered
+    // as on the machine: bottom row (kick, snare, hats) is 0..3 here.
+    var GROOVE = {
+      0: [0, 3], 2: [2], 4: [1, 3], 6: [2],
+      8: [0, 3], 10: [2], 12: [1, 3], 14: [2, 6]
+    };
+    var BASSLINE = { 0: 12, 4: 12, 8: 14, 12: 15 };
+
+    function fire(i, strength) {
+      flash[i] = Math.max(flash[i], strength);
+    }
+    function ripple(i, strength) {
+      var r = Math.floor(i / 4), c = i % 4;
+      for (var j = 0; j < 16; j++) {
+        var d = Math.abs(Math.floor(j / 4) - r) + Math.abs(j % 4 - c);
+        if (d > 0 && d <= 2) fire(j, strength * (d === 1 ? 0.45 : 0.2));
+      }
+    }
+
+    // Pointer: lean the rig, and let taps fire pads.
+    var tiltX = 0, tiltZ = 0, targetX = 0, targetZ = 0;
+    var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+    function setPtr(e) {
+      var rect = renderer.domElement.getBoundingClientRect();
+      ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ptr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    holder.addEventListener('pointermove', function (e) {
+      setPtr(e);
+      targetZ = ptr.x * 0.10;
+      targetX = -ptr.y * 0.06;
+    });
+    holder.addEventListener('pointerleave', function () { targetX = 0; targetZ = 0; });
+    holder.addEventListener('pointerdown', function (e) {
+      setPtr(e);
+      ray.setFromCamera(ptr, camera);
+      var hits = ray.intersectObjects(pads);
+      if (hits.length) {
+        var i = hits[0].object.userData.index;
+        fire(i, 1);
+        ripple(i, 0.9);
+      }
+    });
+
+    function onResize() {
+      var w = holder.clientWidth, h = holder.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    var reduceMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var visible = true;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        visible = entries[0].isIntersecting;
+      }, { threshold: 0.05 }).observe(holder);
+    }
+
+    var step = 0, stepClock = 0, last = performance.now();
+    var STEP_SECONDS = 0.16;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      var dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (document.hidden || !visible) return;
+
+      if (!reduceMotion) {
+        stepClock += dt;
+        while (stepClock >= STEP_SECONDS) {
+          stepClock -= STEP_SECONDS;
+          var hitsNow = GROOVE[step];
+          if (hitsNow) for (var k = 0; k < hitsNow.length; k++) fire(hitsNow[k], 1);
+          if (BASSLINE[step] !== undefined) fire(BASSLINE[step], 0.85);
+          step = (step + 1) % 16;
+        }
+      } else if (step === 0) {
+        // Reduced motion: light the downbeat once, then hold still.
+        fire(0, 0.9); fire(5, 0.6); fire(10, 0.6); fire(15, 0.6);
+        step = 1;
+      }
+
+      tiltX += (targetX - tiltX) * 0.06;
+      tiltZ += (targetZ - tiltZ) * 0.06;
+      rig.rotation.x = tiltX;
+      rig.rotation.z = tiltZ;
+
+      for (var i = 0; i < 16; i++) {
+        flash[i] = Math.max(0, flash[i] - dt * 3.2);
+        var p = pads[i];
+        p.material.emissiveIntensity = flash[i] * 1.6;
+        p.position.y = flash[i] * 0.07;
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  }
+</script>
+</body>
+</html>
