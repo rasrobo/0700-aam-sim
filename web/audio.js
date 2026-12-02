@@ -128,13 +128,17 @@ class AudioEngine {
         // work in a bare checkout.
         if (this.samplesLoading) return this.samplesReady;
         if (this.samplesReady && !force) return this.samplesReady;
-        if (force) { this.samplesReady = false; this.samples = {}; this.samplePads = {}; }
+        if (force) { this.samplesReady = false; this.samples = {}; this.samplePads = {}; this.noteSamples = {}; }
         this.samplesLoading = true;
         try {
             this.ensureContext();
             const man = await (await fetch(base + "manifest.json", { cache: "no-store" })).json();
             const pads = man.pads || {};
-            const names = [...new Set(Object.values(pads))];
+            // Exact-note samples (manifest "noteSamples": MIDI note -> sample
+            // name) load alongside the pad samples; schedulePitch prefers
+            // them over a keygroup rate-shift when a note has one.
+            const noteSamples = man.noteSamples || {};
+            const names = [...new Set([...Object.values(pads), ...Object.values(noteSamples)])];
             const loaded = await Promise.all(names.map(async (n) => {
                 const r = await fetch(base + n + ".wav");
                 const ab = await r.arrayBuffer();
@@ -144,6 +148,7 @@ class AudioEngine {
             this.samplePads = pads;
             this.sampleMix = man.mix || {};
             this.sampleNotes = man.notes || {};
+            this.noteSamples = noteSamples;
             this.samplesReady = true;
             console.log("[sampler] loaded", names.length, "samples");
         } catch (e) {
@@ -184,8 +189,16 @@ class AudioEngine {
     }
 
     // Keygroup playback, as upstream's KeygroupSampler does: one sample covers a range and
-    // every note is a playback-rate shift from the sample's root note.
+    // every note is a playback-rate shift from the sample's root note. Exception: when the
+    // kit ships a sample rendered at exactly this note (manifest "noteSamples"), that
+    // sample plays unshifted — a rate shift of +6..+13 semitones warps the voice, so a
+    // native-pitch sample always wins over the pad's keygroup shift. Kits without a
+    // "noteSamples" section behave exactly as before.
     schedulePitch(padIndex, midiNote, when, velNorm) {
+        const exact = (this.noteSamples || {})[midiNote];
+        if (exact && this.samples && this.samples[exact]) {
+            return !!this._sampleVoice(exact, velNorm, when, 1);
+        }
         const name = this.samplePads && this.samplePads[padIndex];
         if (!name) return false;
         const roots = this.sampleNotes || {};
