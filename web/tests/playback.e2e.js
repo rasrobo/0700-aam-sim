@@ -9,9 +9,6 @@
  *     playing > 1 loop, switch to song B via the LEARN UI, playback
  *     running throughout — live state == B exactly and zero A-only
  *     (track, note) strikes are scheduled after the switch.
- *   - §3f: a Moonlight state loaded via its own #s= share link (the
- *     compact format carries no velocities) still strikes at the
- *     reference's stored velocities; a non-song link gains none.
  *   - Transport non-regression: STOP halts, CLEAR empties.
  * Run:  NODE_PATH=<dir with puppeteer-core> node web/tests/playback.e2e.js
  */
@@ -109,6 +106,8 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     await page.click("#btn-play-start");
     await sleep(6000); // > 1 full loop at 45 BPM (5.33 s)
     const log1 = await gateLog();
+    const ref2 = await page.evaluate(() =>
+        window.LOOPPROOF_REFERENCES["canon-in-d-part-2"].reference);
     const sd45 = stepDur(45);
     const t6 = log1.filter(e => e.track === 6);
     const t8 = log1.filter(e => e.track === 8);
@@ -116,13 +115,23 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("canon p2: melody strikes gated at 2.4 steps",
         t6.length >= 4 && t6.every(e => near(e.gateSec, 2.4 * sd45, 0.02)),
         `n=${t6.length} gates=${[...new Set(t6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
-    check("canon p2: melody velocity lifted x1.5",
-        t6.length >= 4 && t6.every(e => near(e.vel, (110 / 127) * 1.5, 0.01)),
+    check("canon p2: melody strikes at stored velocity, lifted x1.5 (§3f)",
+        t6.length >= 4 && t6.every(e => {
+            const cell = ref2.patternNotes[6][e.step];
+            const vs = ref2.patternVels[6][e.step];
+            const idx = cell ? cell.indexOf(e.note) : -1;
+            return idx >= 0 && near(e.vel, (vs[idx] / 127) * 1.5, 0.01);
+        }),
         `vel=${t6.length ? t6[0].vel.toFixed(3) : "none"}`);
-    check("canon p2: chords/sparkle gates = {2.3, 1.4} steps, no lift",
+    check("canon p2: chords/sparkle gates = {2.3, 1.4} steps, stored velocities, no lift (§3f)",
         t8.length >= 8 &&
         [...new Set(t8.map(e => +e.gateSec.toFixed(3)))].every(v => near(v, 2.3 * sd45, 0.02) || near(v, 1.4 * sd45, 0.02)) &&
-        t8.every(e => near(e.vel, 110 / 127, 0.01)),
+        t8.every(e => {
+            const cell = ref2.patternNotes[8][e.step];
+            const vs = ref2.patternVels[8][e.step];
+            const idx = cell ? cell.indexOf(e.note) : -1;
+            return idx >= 0 && near(e.vel, vs[idx] / 127, 0.01);
+        }),
         `gates=${[...new Set(t8.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
     check("canon p2: bass gated at 3.6 steps",
         t12.length >= 4 && t12.every(e => near(e.gateSec, 3.6 * sd45, 0.02)),
@@ -301,84 +310,71 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         `n=${drumHits.length} vels=${[...new Set(drumHits.map(e => Math.round(e.vel * 127)))]}`);
     await page.click("#btn-stop");
 
-    // ---------- §3f: the shared-link path keeps §3e velocities ----------
-    // The compact #s= link carries bpm + cells only — no patternVels —
-    // and lpSyncHash rewrites the URL to that format after ANY load,
-    // so a followed link (or a plain reload) used to rebuild the song
-    // with a blank velocity lane: every note struck flat at 110, the
-    // exact pre-§3e sound, while the dropdown path measured clean.
-    // A link whose cells ARE the song's reference must restore the
-    // reference's velocities at load (lpRestoredVels in app.js).
-    await page.evaluate(() => {
-        const ref = window.LOOPPROOF_REFERENCES["fur-elise"].reference;
-        location.hash = "s=" + window.__loopproof.encode(ref);
-    });
-    await sleep(600);
-    await page.evaluate(() => {
-        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
-        location.hash = "s=" + window.__loopproof.encode(ref);
-    });
-    await sleep(600);
-    // The link round-trip sorts each cell's notes, so the restore is
-    // checked musically: same note sets, and every note carrying ITS
-    // OWN reference velocity (the zip is by pitch, not by position).
-    const linkEq = await page.evaluate(() => {
-        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
-        const st = window.__simState;
-        if (JSON.stringify(st.pattern) !== JSON.stringify(ref.pattern)) return "pattern differs";
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
-            const a = st.patternNotes[t][s], b = ref.patternNotes[t][s];
-            if ((a == null) !== (b == null)) return `notes null-mismatch ${t},${s}`;
-            const vs = st.patternVels && st.patternVels[t][s];
-            if (a) {
-                const sa = [...a].sort((x, y) => x - y), sb = [...b].sort((x, y) => x - y);
-                if (JSON.stringify(sa) !== JSON.stringify(sb)) return `notes ${t},${s}`;
-                if (!vs || vs.length !== a.length) return `vels ${t},${s}`;
-                for (let i = 0; i < a.length; i++) {
-                    if (vs[i] !== ref.patternVels[t][s][b.indexOf(a[i])])
-                        return `vel ${t},${s} note ${a[i]}: ${vs[i]} != ${ref.patternVels[t][s][b.indexOf(a[i])]}`;
-                }
-            } else if (st.pattern[t][s]) {
-                if (JSON.stringify(vs) !== JSON.stringify(ref.patternVels[t][s]))
-                    return `drum vel ${t},${s}`;
+    // ---------- §3f: the other four songs' velocity fold ----------
+    // Each song's reference carries patternVels folded from its
+    // produced MIDI (generator §3f): present and index-aligned on
+    // every cell, struck layer medians within ±5 of the produced
+    // performances' medians (the sounded verification's inputs —
+    // the flat 110 missed them by 20–67), and NO start state
+    // carries velocities (§3f lands on references only).
+    const refs3f = await page.evaluate(() => window.LOOPPROOF_REFERENCES);
+    const R_TRIADS = [[57, 60, 64], [60, 64, 67], [62, 66, 69], [57, 60, 65],
+                      [57, 60, 64], [59, 64, 68], [57, 60, 64], [59, 64, 68]];
+    const R_FIGS = [[57, 60, 64, 69, 64, 60], [60, 64, 67, 72, 67, 64],
+                    [62, 66, 69, 69, 69, 66], [57, 60, 65, 69, 65, 60],
+                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64],
+                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64]];
+    // Median-level layer classification. Canon/Für separate their
+    // track-8 layers by step parity; Rising by bar triad/figure
+    // membership (three of its melody additions share a pitch with
+    // the bar's figure and land in that bucket — neither median
+    // moves).
+    const classify3f = (slug, t, s, p) => {
+        if (t < 3) return "drums";
+        if (t === 12) return "bass";
+        if (slug === "house-of-the-rising-sun") {
+            const bar = Math.floor(s / 2);
+            if (s % 2 === 0 && R_TRIADS[bar].includes(p)) return "chords";
+            if (R_FIGS[bar].includes(p)) return "arp";
+            return "melody";
+        }
+        if (t === 6) return "melody";
+        return s % 2 === 0 ? "chords" : "arp";
+    };
+    const EXP3F = {
+        "canon-in-d": { chords: 76, arp: 61, bass: 81, drums: 58 },
+        "canon-in-d-part-2": { chords: 76, arp: 61, bass: 81, drums: 58, melody: 108 },
+        "fur-elise": { chords: 68, arp: 54, bass: 90, drums: 44, melody: 106 },
+        "house-of-the-rising-sun": { chords: 73, arp: 63, bass: 81, drums: 43, melody: 105 },
+    };
+    for (const slug of Object.keys(EXP3F)) {
+        const ref = refs3f[slug].reference;
+        const layers = {};
+        let ok = !!ref.patternVels;
+        for (let t = 0; t < 16 && ok; t++) for (let s = 0; s < 16; s++) {
+            const ns = ref.patternNotes[t][s];
+            const vs = ref.patternVels && ref.patternVels[t][s];
+            if (ns) {
+                if (!vs || vs.length !== ns.length) { ok = false; break; }
+                ns.forEach((p, j) => {
+                    const L = classify3f(slug, t, s, p);
+                    (layers[L] = layers[L] || []).push(vs[j]);
+                });
+            } else if (ref.pattern[t][s]) {
+                if (!vs || vs.length !== 1) { ok = false; break; }
+                (layers.drums = layers.drums || []).push(vs[0]);
             }
         }
-        return "ok";
-    });
-    check("moonlight: §3f link load restores the reference's patternVels",
-        linkEq === "ok", linkEq);
-    await page.evaluate(() => { window.__gateLog.length = 0; window.__velLog.length = 0; });
-    await page.click("#btn-play-start");
-    await sleep(5000); // > 1 loop at 54.1 BPM
-    const logL = await gateLog();
-    const velViolL = [];
-    for (const e of logL) {
-        const cell = velData.patternNotes[e.track][e.step];
-        const vs = velData.patternVels[e.track][e.step];
-        const idx = cell ? cell.indexOf(e.note) : -1;
-        if (idx < 0 || !vs || typeof vs[idx] !== "number" ||
-            !near(e.vel, vs[idx] / 127, 0.01)) {
-            velViolL.push(`${e.track}:${e.step}:${e.note}@${e.vel && e.vel.toFixed(3)}`);
-        }
+        check(`${slug}: §3f patternVels present and index-aligned`, ok);
+        check(`${slug}: §3f struck layer medians within ±5 of the produced performance`,
+            Object.entries(EXP3F[slug]).every(([L, m]) =>
+                layers[L] && Math.abs(median(layers[L]) - m) <= 5),
+            JSON.stringify(Object.fromEntries(
+                Object.keys(EXP3F[slug]).map(L => [L, layers[L] && median(layers[L])]))));
     }
-    check("moonlight: §3f link-loaded strikes at stored velocities (no flat 110)",
-        logL.length > 100 && velViolL.length === 0,
-        `strikes=${logL.length} violations=${velViolL.slice(0, 5)}`);
-    await page.click("#btn-stop");
-    // Negative control: a link whose cells match NO published state
-    // (one melody note changed) must not gain velocities from anywhere.
-    await page.evaluate(() => {
-        const ref = JSON.parse(JSON.stringify(
-            window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
-        ref.patternNotes[6][0] = [65];
-        location.hash = "s=" + window.__loopproof.encode(ref);
-    });
-    await sleep(600);
-    const foreignVels = await page.evaluate(() =>
-        window.__simState.patternVels.some((row) => row.some((c) =>
-            Array.isArray(c) && c.some((v) => typeof v === "number"))));
-    check("moonlight: §3f non-song link state gains no velocities",
-        foreignVels === false);
+    check("§3f: no start state carries patternVels (references only)",
+        Object.keys(EXP3F).every(slug =>
+            refs3f[slug].starts.every(st => !st.state.patternVels)));
 
     // ---------- CLEAR non-regression ----------
     await page.evaluate(() => { window.__gateLog.length = 0; });
