@@ -472,6 +472,27 @@
                                 <span class="transport-label">PLAY START</span>
                             </button>
                         </div>
+
+                        <!-- LOOP STOP ROW: stop-after-N-loops, OFF by default.
+                             Arming it counts full pattern loops and stops
+                             playback on the loop boundary (STOP's end state). -->
+                        <div class="loop-stop-bar" id="loop-stop-cluster">
+                            <span class="loop-stop-label">STOP AFTER</span>
+                            <select id="loop-stop-count" aria-label="Stop playback after this many loops (off by default)">
+                                <option value="0" selected>OFF</option>
+                                <option value="1">1 LOOP</option>
+                                <option value="2">2 LOOPS</option>
+                                <option value="3">3 LOOPS</option>
+                                <option value="4">4 LOOPS</option>
+                                <option value="6">6 LOOPS</option>
+                                <option value="8">8 LOOPS</option>
+                                <option value="12">12 LOOPS</option>
+                                <option value="16">16 LOOPS</option>
+                                <option value="24">24 LOOPS</option>
+                                <option value="32">32 LOOPS</option>
+                            </select>
+                            <span class="loop-stop-left" id="loop-stop-left" role="status"></span>
+                        </div>
                     </div>
                 </section>
             </div>

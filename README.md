@@ -166,6 +166,7 @@ Open `http://localhost:8080` in your web browser.
 - **4 Q-Link Rotary Encoders**: 360-degree radial LED indicator rings modulating Cutoff, Resonance, Decay, and Tuning in real time.
 - **Central Data Dial (Jog Wheel)**: 90px diameter dial with tactile finger indent and push-click button.
 - **Transport Control Cluster**: REC (Red LED), OVERDUB (Amber LED), STOP (White LED), PLAY (Green LED), PLAY START (Green LED).
+- **Stop-After-N Loops**: A STOP AFTER control under the web transport (off by default) arms an automatic stop at the end of a chosen number of full pattern loops (1–32); the remaining count shows while it runs, and pressing STOP or PLAY resets it. It rides the shared transport, so LEARN playback stops the same way.
 - **Web Audio Drum Machine**: Procedural 808/909 kicks, snares, hats, claps, toms, cymbals, and tuned sub-bass synth.
 - **ComProtocol WebSocket Bridge**: Sends and receives wire-accurate binary frames (`0x4D 0x54`, CRC-8 poly `0x31`) over WebSocket; seamlessly falls back to standalone browser audio when offline.
 
