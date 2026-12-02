@@ -28,6 +28,11 @@ document.addEventListener("DOMContentLoaded", () => {
         bpm: 120.0,
         currentStep: 0,
         totalSteps: 16,
+        // Loop stop: stop playback after this many full loops of the
+        // pattern (0 = off, the default). loopsLeft is the live
+        // countdown of the current play run.
+        loopStop: 0,
+        loopsLeft: 0,
 
         // Q-Links (0.0 to 1.0)
         qlinks: [0.65, 0.25, 0.50, 0.50],
@@ -946,6 +951,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPlayStart = document.getElementById("btn-play-start");
 
     function setTransportState(playing, recording = false, overdubbing = false) {
+        const wasPlaying = state.isPlaying;
         state.isPlaying = playing;
         state.isRecording = recording;
         state.isOverdubbing = overdubbing;
@@ -969,15 +975,26 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             stopSequencerClock();
         }
+
+        // Loop-stop bookkeeping: a fresh start counts the full selected
+        // number of loops; any stop — manual or the loop stop itself —
+        // resets the countdown so the next run starts from the top.
+        if (playing && !wasPlaying) state.loopsLeft = state.loopStop;
+        if (!playing) state.loopsLeft = state.loopStop;
+        updateLoopStopUi();
     }
 
     btnPlay.addEventListener("click", () => {
+        // Pressing PLAY mid-run restarts the loop-stop countdown.
+        if (state.isPlaying) state.loopsLeft = state.loopStop;
         setTransportState(true, state.isRecording, state.isOverdubbing);
         sendHwPacket(ComProtocol.CommandId.PLAY);
     });
 
     btnPlayStart.addEventListener("click", () => {
         state.currentStep = 0;
+        // PLAY START restarts the loop, so it restarts the countdown too.
+        if (state.isPlaying) state.loopsLeft = state.loopStop;
         setTransportState(true, state.isRecording, state.isOverdubbing);
         sendHwPacket(ComProtocol.CommandId.PLAY_START);
     });
@@ -996,6 +1013,31 @@ document.addEventListener("DOMContentLoaded", () => {
         setTransportState(state.isPlaying, false, !state.isOverdubbing);
         sendHwPacket(ComProtocol.CommandId.OVERDUB);
     });
+
+    // --- Loop Stop (stop after N loops) ---
+    // The STOP AFTER select under the transport arms an automatic stop:
+    // the sequencer clock counts full pattern loops and, at the end of
+    // the chosen one, stops exactly as if STOP had been pressed.
+    const loopStopSelect = document.getElementById("loop-stop-count");
+    const loopStopLeftEl = document.getElementById("loop-stop-left");
+
+    function updateLoopStopUi() {
+        if (loopStopSelect) loopStopSelect.value = String(state.loopStop);
+        if (!loopStopLeftEl) return;
+        if (state.loopStop <= 0) loopStopLeftEl.textContent = "";
+        else if (state.isPlaying) loopStopLeftEl.textContent = `${state.loopsLeft} LEFT`;
+        else loopStopLeftEl.textContent = `STOPS AFTER ${state.loopStop}`;
+    }
+
+    if (loopStopSelect) {
+        loopStopSelect.addEventListener("change", () => {
+            state.loopStop = parseInt(loopStopSelect.value, 10) || 0;
+            // Arming mid-play starts the countdown from this moment;
+            // while stopped, the next PLAY counts from the top anyway.
+            state.loopsLeft = state.loopStop;
+            updateLoopStopUi();
+        });
+    }
 
     // --- 16-Step Sequencer Engine ---
     let seqInterval = null;
@@ -1044,6 +1086,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // Advance step
             state.currentStep = (state.currentStep + 1) % state.totalSteps;
+
+            // Loop stop: the step wrapped to 0, so a full loop just
+            // completed. Count it down; when the last armed loop ends,
+            // stop right here on the boundary — the same end state as
+            // the STOP button (this step's notes ring out naturally,
+            // the pattern stays intact).
+            if (state.currentStep === 0 && state.loopStop > 0) {
+                state.loopsLeft -= 1;
+                if (state.loopsLeft <= 0) {
+                    setTransportState(false, false, false);
+                    sendHwPacket(ComProtocol.CommandId.STOP);
+                } else {
+                    updateLoopStopUi();
+                }
+            }
         }, stepTimeMs);
     }
 
@@ -2182,6 +2239,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "btn-stop": "STOP — stops playback and any recording.",
         "btn-rec": "REC — arms recording: with the loop playing, every strike is written into the loop at the step that's playing. REC captures the first pass.",
         "btn-overdub": "OVERDUB — layers new strikes into the playing loop without erasing what's already there. Chords over drums, bass over chords: this is how layers are added.",
+        "loop-stop-count": "STOP AFTER — pick a number and playback stops on its own at the end of that many full loops. OFF by default; pressing STOP or PLAY resets the countdown.",
+        "loop-stop-cluster": "STOP AFTER — pick a number and playback stops on its own at the end of that many full loops. OFF by default; pressing STOP or PLAY resets the countdown.",
         // Tempo & timing
         "btn-tap-tempo": "TAP TEMPO — tap steadily to set the tempo; the display shows the BPM your taps settle on.",
         "btn-tc": "TC (Timing Correct) — on, strikes are written into the step that's playing; off, into the nearest step.",
