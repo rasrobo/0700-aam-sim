@@ -109,6 +109,8 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     await page.click("#btn-play-start");
     await sleep(6000); // > 1 full loop at 45 BPM (5.33 s)
     const log1 = await gateLog();
+    const ref2 = await page.evaluate(() =>
+        window.LOOPPROOF_REFERENCES["canon-in-d-part-2"].reference);
     const sd45 = stepDur(45);
     const t6 = log1.filter(e => e.track === 6);
     const t8 = log1.filter(e => e.track === 8);
@@ -116,13 +118,23 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("canon p2: melody strikes gated at 2.4 steps",
         t6.length >= 4 && t6.every(e => near(e.gateSec, 2.4 * sd45, 0.02)),
         `n=${t6.length} gates=${[...new Set(t6.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
-    check("canon p2: melody velocity lifted x1.5",
-        t6.length >= 4 && t6.every(e => near(e.vel, (110 / 127) * 1.5, 0.01)),
+    check("canon p2: melody strikes at stored velocity, lifted x1.5 (§3f)",
+        t6.length >= 4 && t6.every(e => {
+            const cell = ref2.patternNotes[6][e.step];
+            const vs = ref2.patternVels[6][e.step];
+            const idx = cell ? cell.indexOf(e.note) : -1;
+            return idx >= 0 && near(e.vel, (vs[idx] / 127) * 1.5, 0.01);
+        }),
         `vel=${t6.length ? t6[0].vel.toFixed(3) : "none"}`);
-    check("canon p2: chords/sparkle gates = {2.3, 1.4} steps, no lift",
+    check("canon p2: chords/sparkle gates = {2.3, 1.4} steps, stored velocities, no lift (§3f)",
         t8.length >= 8 &&
         [...new Set(t8.map(e => +e.gateSec.toFixed(3)))].every(v => near(v, 2.3 * sd45, 0.02) || near(v, 1.4 * sd45, 0.02)) &&
-        t8.every(e => near(e.vel, 110 / 127, 0.01)),
+        t8.every(e => {
+            const cell = ref2.patternNotes[8][e.step];
+            const vs = ref2.patternVels[8][e.step];
+            const idx = cell ? cell.indexOf(e.note) : -1;
+            return idx >= 0 && near(e.vel, vs[idx] / 127, 0.01);
+        }),
         `gates=${[...new Set(t8.map(e => e.gateSec && e.gateSec.toFixed(3)))]}`);
     check("canon p2: bass gated at 3.6 steps",
         t12.length >= 4 && t12.every(e => near(e.gateSec, 3.6 * sd45, 0.02)),
@@ -379,6 +391,71 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
             Array.isArray(c) && c.some((v) => typeof v === "number"))));
     check("moonlight: §3f non-song link state gains no velocities",
         foreignVels === false);
+    // ---------- §3f: the other four songs' velocity fold ----------
+    // Each song's reference carries patternVels folded from its
+    // produced MIDI (generator §3f): present and index-aligned on
+    // every cell, struck layer medians within ±5 of the produced
+    // performances' medians (the sounded verification's inputs —
+    // the flat 110 missed them by 20–67), and NO start state
+    // carries velocities (§3f lands on references only).
+    const refs3f = await page.evaluate(() => window.LOOPPROOF_REFERENCES);
+    const R_TRIADS = [[57, 60, 64], [60, 64, 67], [62, 66, 69], [57, 60, 65],
+                      [57, 60, 64], [59, 64, 68], [57, 60, 64], [59, 64, 68]];
+    const R_FIGS = [[57, 60, 64, 69, 64, 60], [60, 64, 67, 72, 67, 64],
+                    [62, 66, 69, 69, 69, 66], [57, 60, 65, 69, 65, 60],
+                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64],
+                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64]];
+    // Median-level layer classification. Canon/Für separate their
+    // track-8 layers by step parity; Rising by bar triad/figure
+    // membership (three of its melody additions share a pitch with
+    // the bar's figure and land in that bucket — neither median
+    // moves).
+    const classify3f = (slug, t, s, p) => {
+        if (t < 3) return "drums";
+        if (t === 12) return "bass";
+        if (slug === "house-of-the-rising-sun") {
+            const bar = Math.floor(s / 2);
+            if (s % 2 === 0 && R_TRIADS[bar].includes(p)) return "chords";
+            if (R_FIGS[bar].includes(p)) return "arp";
+            return "melody";
+        }
+        if (t === 6) return "melody";
+        return s % 2 === 0 ? "chords" : "arp";
+    };
+    const EXP3F = {
+        "canon-in-d": { chords: 76, arp: 61, bass: 81, drums: 58 },
+        "canon-in-d-part-2": { chords: 76, arp: 61, bass: 81, drums: 58, melody: 108 },
+        "fur-elise": { chords: 68, arp: 54, bass: 90, drums: 44, melody: 106 },
+        "house-of-the-rising-sun": { chords: 73, arp: 63, bass: 81, drums: 43, melody: 105 },
+    };
+    for (const slug of Object.keys(EXP3F)) {
+        const ref = refs3f[slug].reference;
+        const layers = {};
+        let ok = !!ref.patternVels;
+        for (let t = 0; t < 16 && ok; t++) for (let s = 0; s < 16; s++) {
+            const ns = ref.patternNotes[t][s];
+            const vs = ref.patternVels && ref.patternVels[t][s];
+            if (ns) {
+                if (!vs || vs.length !== ns.length) { ok = false; break; }
+                ns.forEach((p, j) => {
+                    const L = classify3f(slug, t, s, p);
+                    (layers[L] = layers[L] || []).push(vs[j]);
+                });
+            } else if (ref.pattern[t][s]) {
+                if (!vs || vs.length !== 1) { ok = false; break; }
+                (layers.drums = layers.drums || []).push(vs[0]);
+            }
+        }
+        check(`${slug}: §3f patternVels present and index-aligned`, ok);
+        check(`${slug}: §3f struck layer medians within ±5 of the produced performance`,
+            Object.entries(EXP3F[slug]).every(([L, m]) =>
+                layers[L] && Math.abs(median(layers[L]) - m) <= 5),
+            JSON.stringify(Object.fromEntries(
+                Object.keys(EXP3F[slug]).map(L => [L, layers[L] && median(layers[L])]))));
+    }
+    check("§3f: no start state carries patternVels (references only)",
+        Object.keys(EXP3F).every(slug =>
+            refs3f[slug].starts.every(st => !st.state.patternVels)));
 
     // ---------- CLEAR non-regression ----------
     await page.evaluate(() => { window.__gateLog.length = 0; });
