@@ -1751,14 +1751,29 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!lpRefs || !lpStarts || !lpSongSel) return;
         const song = lpRefs[lpSongSel.value];
         lpStarts.innerHTML = "";
-        const mk = (label, snap) => {
+        const mk = (label, snap, isGoal) => {
             const a = document.createElement("a");
             a.href = "#s=" + lpEncode(snap);
             a.textContent = label;
+            // Apply on click as well as via the hash: re-clicking the
+            // link whose state is already in the URL fires no
+            // hashchange, so without this the reload silently no-ops.
+            a.addEventListener("click", () => {
+                lpApply(JSON.parse(JSON.stringify(snap)));
+                if (lpResult) {
+                    lpResult.innerHTML = "";
+                    const note = document.createElement("div");
+                    note.className = "lp-verdict ok";
+                    note.textContent = isGoal
+                        ? "Loaded the finished loop into the machine \u2014 press PLAY to hear it."
+                        : "Loaded a start state \u2014 build from here, then check your result.";
+                    lpResult.appendChild(note);
+                }
+            });
             lpStarts.appendChild(a);
         };
-        for (const st of song.starts) mk(st.label, st.state);
-        mk("Finished loop (the goal)", song.reference);
+        for (const st of song.starts) mk(st.label, st.state, false);
+        mk("Finished loop (the goal)", song.reference, true);
     };
     const lpRunCheck = () => {
         if (!lpRefs || !lpSongSel || !lpResult) return null;
@@ -1801,6 +1816,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const lpApplyHash = () => {
         if (!location.hash.startsWith("#s=")) return false;
         try {
+            // Already the loaded state (a start-link click applied it
+            // directly): don't re-apply or overwrite its message.
+            if (lpEncode(lpSnapshot()) === location.hash.slice(3)) return true;
             lpApply(lpDecode(location.hash.slice(3)));
             if (lpResult) {
                 lpResult.innerHTML = "";
@@ -1819,7 +1837,25 @@ document.addEventListener("DOMContentLoaded", () => {
             opt.textContent = song.title;
             lpSongSel.appendChild(opt);
         }
-        lpSongSel.addEventListener("change", lpRenderStarts);
+        // Picking a song LOADS it: the finished loop goes into the
+        // machine (state.pattern via lpApply), so pressing PLAY plays
+        // that song. replaceState keeps the shareable #s= link in step
+        // without firing hashchange. The Start links still load the
+        // per-step states for building along with a tutorial.
+        const lpLoadSong = () => {
+            const song = lpRefs[lpSongSel.value];
+            if (!song) return;
+            lpApply(JSON.parse(JSON.stringify(song.reference)));
+            try { history.replaceState(null, "", "#s=" + lpEncode(song.reference)); } catch (e) {}
+            if (lpResult) {
+                lpResult.innerHTML = "";
+                const note = document.createElement("div");
+                note.className = "lp-verdict ok";
+                note.textContent = `Loaded "${song.title}" into the machine \u2014 press PLAY to hear it. The Start links below load the loop as it stands at each step of the tutorial instead.`;
+                lpResult.appendChild(note);
+            }
+        };
+        lpSongSel.addEventListener("change", () => { lpRenderStarts(); lpLoadSong(); });
         lpRenderStarts();
         document.getElementById("lp-check").addEventListener("click", lpRunCheck);
         document.getElementById("lp-export").addEventListener("click", () => {
