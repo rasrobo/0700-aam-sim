@@ -256,6 +256,38 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         s.pattern === JSON.stringify(canon.pattern) && Math.abs(s.bpm - canon.bpm) < 0.06);
     check("non-regression: root12 read for the record", typeof root12 === "number", `root12=${root12}`);
 
+    // ---------- §3h: Rising Sun stages run on the 48-step cycle ----------
+    await page.select("#lp-song", "house-of-the-rising-sun");
+    await sleep(200);
+    const guard2 = await page.evaluate(() =>
+        !document.getElementById("loop-notice").classList.contains("hidden"));
+    if (guard2) { await page.click("#loop-notice-primary"); await sleep(200); }
+    await page.click("#stg-start");
+    await sleep(150);
+    check("§3h stages: card opens at Stage 1 of 8 — Drums",
+        (await title()).includes("Stage 1 of 8") && (await title()).includes("Drums"), await title());
+    check("§3h stages: build order names the sequential layers",
+        (await status()).includes("Drums → Chords → Bass → Picking → Melody"),
+        (await status()).slice(0, 110));
+    await page.click("#stg-showme");
+    await sleep(120);
+    const stripCells = await page.evaluate(() => document.querySelectorAll("#stg-strip .stg-cell").length);
+    const drumsRequired = await page.evaluate(() =>
+        window.LoopProofMatch.deriveStages(window.LOOPPROOF_REFERENCES["house-of-the-rising-sun"])[0].requiredCells.length);
+    check("§3h stages: ghost strip spans the full 48-step cycle (3 drum tracks x 48)",
+        stripCells === 144, `cells=${stripCells} required=${drumsRequired}`);
+    await page.click("#stg-showme");
+    await page.click("#stg-listen");
+    await sleep(250);
+    s = await S();
+    const risingStage1 = await page.evaluate(() => {
+        const st = window.LoopProofMatch.deriveStages(window.LOOPPROOF_REFERENCES["house-of-the-rising-sun"])[0];
+        return JSON.stringify(st.targetState.pattern);
+    });
+    check("§3h stages: Listen plays the 48-wide stage target", s.playing && s.pattern === risingStage1);
+    await page.click("#btn-stop");
+    await page.click("#stg-exit");
+
     await browser.close();
     server.close();
     console.log(failures ? `\n${failures} FAILURE(S)` : "\nALL E2E CHECKS PASS");
