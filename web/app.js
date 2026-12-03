@@ -209,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return roots[state.keygroupPad];
     };
 
-    function triggerPadStrike(padIndex, velocity = 127, sendPacket = true, fromSequencer = false) {
+    function triggerPadStrike(padIndex, velocity = 127, sendPacket = true, fromSequencer = false, when = null) {
         audio.ensureContext();
         if (!fromSequencer) state.lastStruckPad = padIndex;
         if (!fromSequencer) lcdFollowPad(padIndex);
@@ -246,7 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 instNameTag.innerText = `16 LEVEL Pad ${state.keygroupPad + 1} keygroup: ${noteName(midiNote)}`;
             }
         } else {
-            audio.triggerPad(padIndex, effectiveVel);
+            audio.triggerPad(padIndex, effectiveVel, when);
             if (PITCHED_PADS.has(padIndex)) state.lastPad = padIndex;
 
             // Update active instrument in Step Sequencer view
@@ -1068,88 +1068,151 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // --- 16-Step Sequencer Engine ---
+    // §3m: the step grid is anchored to the AUDIO clock. The old
+    // clock was a bare setInterval(stepTimeMs) whose callback fired
+    // each step's strikes with when=null — "now" — so the sounded
+    // onset WAS the timer's fire moment: every millisecond of
+    // timer jitter landed on the music 1:1, and in headless
+    // captures the audio clock's rate wobble against the wall clock
+    // (measured ratio 0.76 under load) compressed and unevened the
+    // grid further. The §3l Moonlight capture's step intervals ran
+    // 61–220 ms on a 185.19 ms grid (successive steps uneven by up
+    // to 107 ms) — the choppiness in the heard audio. Now a
+    // short-interval timer only wakes a lookahead scheduler: each
+    // step is placed at an exact audio-clock time
+    // (seqNextStepAt += stepDur) and handed to the engine with an
+    // explicit `when`, so the sounded grid is exact no matter when
+    // the timer happens to run. Cursor/LCD updates queue and fire
+    // when each step sounds, keeping the visuals on the same clock.
     let seqInterval = null;
+    let seqNextStepAt = null; // clock time the next unscheduled step sounds
+    let seqUiQueue = [];      // {at, step, hits} scheduled, not yet sounded
+    let seqStopAt = null;     // clock time a loop-stop boundary takes effect
+    const SEQ_TICK_MS = 25;
+    const SEQ_LOOKAHEAD_S = 0.12;
+
+    function fireSequencerStep(step, stepTimeMs, when) {
+        // Trigger active pattern steps at audio-clock time `when`
+        // (null only when no audio context exists: sound immediately,
+        // the pre-§3m behaviour). Returns the tracks that struck, for
+        // the pad-flash when the step sounds.
+        const hits = [];
+        for (let track = 0; track < 16; track++) {
+            if (state.pattern[track][step]) {
+                const ch = state.mixer[track];
+                if (!ch.mute) {
+                    const pitched = state.patternNotes[track][step];
+                    if (pitched != null && audio.samplesReady &&
+                        audio.sampleNotes && audio.sampleNotes[track] != null) {
+                        // Keygroup notes recorded by overdub: loop them
+                        // back at their recorded pitches (chords too).
+                        // Gated at the layer's sustain (see the layer
+                        // context above) with the melody track lifted.
+                        const notes = Array.isArray(pitched) ? pitched : [pitched];
+                        const gateSec = lpGateSteps(track, step) * (stepTimeMs / 1000);
+                        const leadF = (lpLayerCtx && lpLayerCtx.lead.has(track) ? lpLayerCtx.leadGain : 1);
+                        // §3e: a cell with stored velocities strikes
+                        // each note at its own velocity (the input
+                        // performance's dynamics); a cell without
+                        // keeps the flat 110 default.
+                        const cellVels = state.patternVels ? state.patternVels[track][step] : null;
+                        notes.forEach((n, i) => {
+                            const v = (cellVels && typeof cellVels[i] === "number") ? cellVels[i] : 110;
+                            // §3j: pass the raw velocity so the engine
+                            // can pick the strike's velocity layer by
+                            // the stored dynamics, not the lifted gain.
+                            audio.schedulePitch(track, n, when, (v / 127.0) * leadF, { gateSec, vel: v });
+                        });
+                        hits.push(track);
+                    } else {
+                        // §3e: an unpitched cell with a stored
+                        // velocity (e.g. a LEARN song's drums)
+                        // strikes at it; otherwise the flat 110.
+                        const cellVels = state.patternVels ? state.patternVels[track][step] : null;
+                        const v = (cellVels && typeof cellVels[0] === "number") ? cellVels[0] : 110;
+                        triggerPadStrike(track, v, false, true, when);
+                    }
+                    ch.vuLevel = 0.95;
+                }
+            }
+        }
+        return hits;
+    }
+
+    function drainSequencerUi(now) {
+        // Fire the visual half of each step as it sounds: pad
+        // flashes, the LCD step cursor and the playhead readout all
+        // belong to the audio clock, not the scheduler's run time.
+        while (seqUiQueue.length && seqUiQueue[0].at <= now + 0.001) {
+            const item = seqUiQueue.shift();
+            for (const track of item.hits) {
+                const padEl = padElements[track];
+                if (padEl) {
+                    padEl.classList.add("hit");
+                    setTimeout(() => padEl.classList.remove("hit"), 120);
+                }
+            }
+            updateStepCursor(item.step);
+            lcdPlayhead(item.step);
+        }
+        if (seqStopAt != null && now >= seqStopAt) {
+            seqStopAt = null;
+            setTransportState(false, false, false);
+            sendHwPacket(ComProtocol.CommandId.STOP);
+        }
+    }
 
     function startSequencerClock() {
         stopSequencerClock();
         const stepTimeMs = (60000 / state.bpm) / 4; // 16th notes
+        const stepSec = stepTimeMs / 1000;
+        seqUiQueue = [];
+        seqStopAt = null;
+        seqNextStepAt = null;
 
         seqInterval = setInterval(() => {
-            const step = state.currentStep;
-            state._stepStartAt = performance.now();
-            state._stepDurMs = stepTimeMs;
+            const ctx = audio && audio.ctx;
+            const now = ctx ? ctx.currentTime : performance.now() / 1000;
+            if (seqNextStepAt == null) seqNextStepAt = now + 0.05;
+            // A throttled timer (background tab) can leave the grid
+            // far behind the clock: skip the missed steps rather
+            // than bursting them all out at once.
+            if (seqNextStepAt < now - stepSec) {
+                const missed = Math.floor((now - seqNextStepAt) / stepSec);
+                state.currentStep = (state.currentStep + missed) % state.totalSteps;
+                seqNextStepAt += missed * stepSec;
+            }
+            // Schedule every step whose sound time falls inside the
+            // lookahead window; the grid itself never moves.
+            let guard = 0;
+            while (seqStopAt == null && seqNextStepAt <= now + SEQ_LOOKAHEAD_S && guard++ < 64) {
+                const step = state.currentStep;
+                state._stepStartAt = performance.now() + Math.max(0, (seqNextStepAt - now) * 1000);
+                state._stepDurMs = stepTimeMs;
+                const hits = fireSequencerStep(step, stepTimeMs, ctx ? seqNextStepAt : null);
+                seqUiQueue.push({ at: seqNextStepAt, step, hits });
+                seqNextStepAt += stepSec;
 
-            // Trigger active pattern steps
-            for (let track = 0; track < 16; track++) {
-                if (state.pattern[track][step]) {
-                    const ch = state.mixer[track];
-                    if (!ch.mute) {
-                        const pitched = state.patternNotes[track][step];
-                        if (pitched != null && audio.samplesReady &&
-                            audio.sampleNotes && audio.sampleNotes[track] != null) {
-                            // Keygroup notes recorded by overdub: loop them
-                            // back at their recorded pitches (chords too).
-                            // Gated at the layer's sustain (see the layer
-                            // context above) with the melody track lifted.
-                            const notes = Array.isArray(pitched) ? pitched : [pitched];
-                            const gateSec = lpGateSteps(track, step) * (stepTimeMs / 1000);
-                            const leadF = (lpLayerCtx && lpLayerCtx.lead.has(track) ? lpLayerCtx.leadGain : 1);
-                            // §3e: a cell with stored velocities strikes
-                            // each note at its own velocity (the input
-                            // performance's dynamics); a cell without
-                            // keeps the flat 110 default.
-                            const cellVels = state.patternVels ? state.patternVels[track][step] : null;
-                            notes.forEach((n, i) => {
-                                const v = (cellVels && typeof cellVels[i] === "number") ? cellVels[i] : 110;
-                                // §3j: pass the raw velocity so the engine
-                                // can pick the strike's velocity layer by
-                                // the stored dynamics, not the lifted gain.
-                                audio.schedulePitch(track, n, null, (v / 127.0) * leadF, { gateSec, vel: v });
-                            });
-                            const padEl = padElements[track];
-                            if (padEl) {
-                                padEl.classList.add("hit");
-                                setTimeout(() => padEl.classList.remove("hit"), 120);
-                            }
-                        } else {
-                            // §3e: an unpitched cell with a stored
-                            // velocity (e.g. a LEARN song's drums)
-                            // strikes at it; otherwise the flat 110.
-                            const cellVels = state.patternVels ? state.patternVels[track][step] : null;
-                            const v = (cellVels && typeof cellVels[0] === "number") ? cellVels[0] : 110;
-                            triggerPadStrike(track, v, false, true);
-                        }
-                        ch.vuLevel = 0.95;
+                // Advance step
+                state.currentStep = (state.currentStep + 1) % state.totalSteps;
+
+                // Loop stop: the step wrapped to 0, so a full loop
+                // just completed. Count it down; when the last armed
+                // loop ends, stop on the boundary — no further steps
+                // are scheduled, the transport flips when the last
+                // scheduled step has sounded, and that step's notes
+                // ring out naturally (the STOP button's end state).
+                if (state.currentStep === 0 && state.loopStop > 0) {
+                    state.loopsLeft -= 1;
+                    if (state.loopsLeft <= 0) {
+                        seqStopAt = seqNextStepAt;
+                    } else {
+                        updateLoopStopUi();
                     }
                 }
             }
-
-            // Update LCD step sequencer cursor
-            updateStepCursor(step);
-
-            // Update the statusbar playhead readout (BAR : BEAT : TICK,
-            // per the firmware's Locate control) + grid playhead + the
-            // "now" lines. Defined in the LCD-to-spec section below.
-            lcdPlayhead(step);
-
-            // Advance step
-            state.currentStep = (state.currentStep + 1) % state.totalSteps;
-
-            // Loop stop: the step wrapped to 0, so a full loop just
-            // completed. Count it down; when the last armed loop ends,
-            // stop right here on the boundary — the same end state as
-            // the STOP button (this step's notes ring out naturally,
-            // the pattern stays intact).
-            if (state.currentStep === 0 && state.loopStop > 0) {
-                state.loopsLeft -= 1;
-                if (state.loopsLeft <= 0) {
-                    setTransportState(false, false, false);
-                    sendHwPacket(ComProtocol.CommandId.STOP);
-                } else {
-                    updateLoopStopUi();
-                }
-            }
-        }, stepTimeMs);
+            drainSequencerUi(now);
+        }, SEQ_TICK_MS);
     }
 
     function stopSequencerClock() {
@@ -1157,6 +1220,9 @@ document.addEventListener("DOMContentLoaded", () => {
             clearInterval(seqInterval);
             seqInterval = null;
         }
+        seqNextStepAt = null;
+        seqUiQueue = [];
+        seqStopAt = null;
         updateStepCursor(-1);
         lcdPlayhead(-1);
     }

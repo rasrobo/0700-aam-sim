@@ -314,12 +314,12 @@ class AudioEngine {
         return !!this._sampleVoice(name, velNorm, when, Math.pow(2, semis / 12), o);
     }
 
-    playSample(name, velNorm) {
-        const v = this._sampleVoice(name, velNorm, null);
+    playSample(name, velNorm, when) {
+        const v = this._sampleVoice(name, velNorm, when == null ? null : when);
         return !!v;
     }
 
-    triggerPad(padIndex, velocity = 127) { // padIndex 0 to 15
+    triggerPad(padIndex, velocity = 127, when = null) { // padIndex 0 to 15
         this.ensureContext();
         if (!this.ctx) return;
 
@@ -329,11 +329,13 @@ class AudioEngine {
         // model previously had no way to load a sound at all.
         const sampleName = this.samplePads && this.samplePads[padIndex];
         if (sampleName && this.samples && this.samples[sampleName]) {
-            this.playSample(sampleName, velNorm);
+            this.playSample(sampleName, velNorm, when);
             return;
         }
         const instr = this.instruments[padIndex % this.instruments.length];
-        const now = this.ctx.currentTime;
+        // §3m: a sequencer strike carries its audio-clock `when`; user
+        // strikes pass null and sound immediately, as before.
+        const now = (when != null) ? when : this.ctx.currentTime;
 
         switch (instr.type) {
             case "kick":
