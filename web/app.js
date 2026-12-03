@@ -1880,9 +1880,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const raw = localStorage.getItem(aamLastLoopKey());
             if (raw) snap = JSON.parse(raw).snap;
         } catch (e) {}
-        lpApply(JSON.parse(JSON.stringify(snap || lpFactorySnap)));
-        lpLastLoaded = snap ? JSON.parse(JSON.stringify(snap)) : null;
-        try { history.replaceState(null, "", "#s=" + lpEncode(lpSnapshot())); } catch (e) {}
+        // The incoming player's last loop goes through the same
+        // load preparation as every other path (§3i): a song state
+        // stashed from a v1 link gets its velocities and layer
+        // context back instead of arriving flat and ungated.
+        const restored = lpRestoreLoad(snap || lpFactorySnap);
+        lpApply(restored.snap);
+        lpLastLoaded = snap ? JSON.parse(JSON.stringify(restored.snap)) : null;
+        lpSetLayerContext(restored.slug);
+        try { history.replaceState(null, "", "#s=" + lpEncodeLink(lpSnapshot())); } catch (e) {}
         aamRenderPlayerUI();
         renderBrowseList();
     }
@@ -1920,6 +1926,15 @@ document.addEventListener("DOMContentLoaded", () => {
     //    base64url(UTF-8 JSON {v:1, bpm, cells:{"track,step":[notes]}})
     //    where [] means an unpitched hit and absent means empty.
     //    lpDecode accepts both formats.
+    //  * Link format v2: {v:2, bpm, cells, vels} — vels mirrors cells:
+    //    for each non-empty cell, the velocity lane aligned to the
+    //    cell's SORTED notes (null = no stored velocity for that
+    //    note). lpEncode (v1) stays the identity encoding used for
+    //    state equality; lpEncodeLink emits v2 whenever the state
+    //    carries any velocity, so a shared link now preserves the
+    //    dynamics it was copied from. v1 links keep decoding, and a
+    //    v1 state that is (nearly) a published song gets that song's
+    //    velocities back at load — see lpRestoredVels.
     const LP_TRACK_LABELS = ["Kick", "Snare", "Closed hat", "Clap",
         "Hook F#4", "Hook E4", "Hook G#4", "Melodic B3", "Melodic C#4",
         "Melodic D4", "Melodic E4", "Melodic F#4", "Bass F#1", "Bass E1",
@@ -1994,39 +2009,104 @@ document.addEventListener("DOMContentLoaded", () => {
     const lpHasVels = (snap) => !!(snap && snap.patternVels &&
         snap.patternVels.some((row) => row && row.some((c) =>
             Array.isArray(c) && c.some((v) => typeof v === "number"))));
-    // §3f: the compact link format carries no velocities, so a state
-    // loaded from a #s= link (or from the URL lpSyncHash rewrote
-    // after any load) arrives with a blank velocity lane and the
-    // sequencer falls back to flat 110 on every note — the §3e
-    // dynamics never reach the link path. When the incoming state
-    // IS a published song state, its velocities are part of that
-    // state: restore them from the identified reference at load.
-    // A state that matches no song (the player's own building)
-    // is left exactly as it arrived.
+    // §3f: the compact v1 link format carries no velocities, so a
+    // state loaded from a v1 #s= link arrives with a blank velocity
+    // lane and the sequencer falls back to flat 110 on every note —
+    // the §3e dynamics never reach the link path. When the incoming
+    // state IS a published song state, its velocities are part of
+    // that state: restore them from the identified reference at load.
+    // §3i: exact equality is too brittle a gate for that restore —
+    // a link transcribed through chat (or a song state with one cell
+    // edited) misses the exact match by a cell or two and loses the
+    // whole lane AND the layer context (gates/lead), which is the
+    // "still warped" report of 2026-12-02: the user's Moonlight link
+    // agreed with the reference on 54 of 57 non-empty cells (94.7%)
+    // and got flat 110 + default 2-step gates. So the restore is
+    // fuzzy: the best-matching published state (references + start
+    // states) with >= 90% non-empty-cell agreement and |Δbpm| <= 1
+    // donates its velocities to the cells whose note sets match
+    // exactly (aligned by pitch); cells that differ keep no stored
+    // velocity. The same fuzzy identification names the song for
+    // the layer context. A state that matches no song (the player's
+    // own building) is left exactly as it arrived.
+    const LP_FUZZY_MIN_AGREEMENT = 0.9;
+    const LP_FUZZY_MAX_BPM_DELTA = 1.0;
+    const lpCellKey = (snap, t, s) => {
+        if (!snap.pattern[t] || !snap.pattern[t][s]) return null;
+        const ns = snap.patternNotes && snap.patternNotes[t][s];
+        return ns && ns.length ? [...ns].sort((a, b) => a - b).join(",") : "";
+    };
+    const lpFuzzyMatch = (snap) => {
+        if (!lpRefs || !snap) return null;
+        const exact = lpIdentifySongState(snap);
+        if (exact) return { ...exact, agreement: 1 };
+        let best = null;
+        const consider = (slug, cand) => {
+            if (!cand || Math.abs((cand.bpm ?? 120) - (snap.bpm ?? 120)) >
+                    LP_FUZZY_MAX_BPM_DELTA) return;
+            let both = 0, same = 0;
+            const width = Math.max(snap.pattern[0].length, cand.pattern[0].length);
+            for (let t = 0; t < 16; t++) for (let s = 0; s < width; s++) {
+                const a = s < snap.pattern[t].length ? lpCellKey(snap, t, s) : null;
+                const b = s < cand.pattern[t].length ? lpCellKey(cand, t, s) : null;
+                if (a === null && b === null) continue;
+                both++;
+                if (a === b) same++;
+            }
+            if (!both) return;
+            const agreement = same / both;
+            if (agreement >= LP_FUZZY_MIN_AGREEMENT &&
+                (!best || agreement > best.agreement))
+                best = { slug, state: cand, agreement };
+        };
+        for (const [slug, song] of Object.entries(lpRefs)) {
+            consider(slug, song.reference);
+            for (const st of song.starts) consider(slug, st.state);
+        }
+        return best;
+    };
     const lpRestoredVels = (snap) => {
         if (!snap || lpHasVels(snap)) return snap;
-        const m = lpIdentifySongState(snap);
+        const m = lpFuzzyMatch(snap);
         if (!m || !lpHasVels(m.state)) return snap;
-        const vels = JSON.parse(JSON.stringify(m.state.patternVels));
+        const width = snap.pattern[0].length;
+        const vels = Array.from({ length: 16 }, () => new Array(width).fill(null));
         // Align by pitch, never by position: the link round-trip
         // sorts each cell's notes (lpEncode), while the reference's
         // velocity lane is indexed to the reference's own note
         // order — zipping the two by index would hand each note
-        // another note's velocity. Identification guarantees the
-        // cells are set-equal, so every note finds its own velocity.
-        // Unpitched cells (drums) keep the reference's lane as-is.
-        for (let t = 0; t < 16; t++) for (let s = 0; s < snap.pattern[t].length; s++) {
+        // another note's velocity. Only cells whose note sets match
+        // the donor's exactly receive velocities (under an exact
+        // identification that is every cell; under a fuzzy one, the
+        // differing cells keep no stored velocity rather than a
+        // wrong one). Unpitched cells (drums) take the donor's lane.
+        for (let t = 0; t < 16; t++) for (let s = 0; s < width; s++) {
+            if (!snap.pattern[t][s]) continue;
             const ns = snap.patternNotes && snap.patternNotes[t][s];
             const refNs = m.state.patternNotes && m.state.patternNotes[t][s];
-            const cell = vels[t][s];
-            if (!Array.isArray(ns) || !Array.isArray(refNs) ||
-                !Array.isArray(cell)) continue;
+            const cell = m.state.patternVels[t] && m.state.patternVels[t][s];
+            if (!Array.isArray(cell)) continue;
+            if (!ns || !ns.length) { vels[t][s] = [...cell]; continue; }
+            if (!Array.isArray(refNs)) continue;
+            const mine = [...ns].sort((a, b) => a - b).join(",");
+            const theirs = [...refNs].sort((a, b) => a - b).join(",");
+            if (mine !== theirs) continue;
             vels[t][s] = ns.map((n) => {
                 const i = refNs.indexOf(n);
                 return i >= 0 && typeof cell[i] === "number" ? cell[i] : null;
             });
         }
         return { ...snap, patternVels: vels };
+    };
+    // One load-preparation step for every path that puts a stored
+    // state into the machine (link loads, LEARN loads, Undo, player
+    // switches): restore the velocity lane and name the song the
+    // state is (exactly or fuzzily) so the caller can set the layer
+    // context from the same identification.
+    const lpRestoreLoad = (snap) => {
+        const full = JSON.parse(JSON.stringify(lpRestoredVels(snap)));
+        const m = lpFuzzyMatch(full) || lpFuzzyMatch(snap);
+        return { snap: full, slug: m ? m.slug : null };
     };
     const lpSnapshot = () => JSON.parse(JSON.stringify({
         bpm: state.bpm, pattern: state.pattern,
@@ -2040,7 +2120,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const lcd = document.getElementById("lcd-bpm");
         if (lcd) lcd.innerText = `${state.bpm.toFixed(1)} BPM`;
     };
-    const lpEncode = (snap) => {
+    const lpEncodeRaw = (obj) => {
+        const json = JSON.stringify(obj);
+        const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
+        return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const lpCellsOf = (snap) => {
         const cells = {};
         for (let t = 0; t < 16; t++) for (let s = 0; s < snap.pattern[t].length; s++) {
             if (snap.pattern[t][s]) {
@@ -2048,9 +2133,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 cells[`${t},${s}`] = ns ? [...ns].sort((a, b) => a - b) : [];
             }
         }
-        const json = JSON.stringify({ v: 1, bpm: Math.round(snap.bpm * 10) / 10, cells });
-        const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
-        return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        return cells;
+    };
+    // lpEncode is the v1 identity encoding: state equality (song
+    // identification, the replacement guard, hash no-op checks) is
+    // defined over bpm + cells, exactly what a v1 link carries.
+    const lpEncode = (snap) => lpEncodeRaw({
+        v: 1, bpm: Math.round(snap.bpm * 10) / 10, cells: lpCellsOf(snap) });
+    // The shareable-link encoding: v2 (carrying the velocity lane)
+    // whenever the state has any stored velocity, else v1. Decoding
+    // a v2 link restores patternVels, so dynamics survive the trip.
+    const lpEncodeLink = (snap) => {
+        const cells = lpCellsOf(snap);
+        if (!lpHasVels(snap)) return lpEncode(snap);
+        const vels = {};
+        for (const [key, notes] of Object.entries(cells)) {
+            const [t, s] = key.split(",").map(Number);
+            const lane = snap.patternVels[t] && snap.patternVels[t][s];
+            if (!Array.isArray(lane)) continue;
+            if (!notes.length) { vels[key] = [...lane]; continue; }
+            const cellNotes = snap.patternNotes[t][s];
+            vels[key] = notes.map((n) => {
+                const i = cellNotes ? cellNotes.indexOf(n) : -1;
+                return i >= 0 && typeof lane[i] === "number" ? lane[i] : null;
+            });
+        }
+        return lpEncodeRaw({ v: 2, bpm: Math.round(snap.bpm * 10) / 10, cells, vels });
     };
     const lpDecode = (str) => {
         const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
@@ -2078,7 +2186,23 @@ document.addEventListener("DOMContentLoaded", () => {
             snap.pattern[t][s] = true;
             snap.patternNotes[t][s] = ns && ns.length ? [...ns] : null;
         }
+        // v2 links carry the velocity lane, aligned to each cell's
+        // (sorted) notes exactly as decoded above, so it lands
+        // pitch-aligned with no further mapping.
+        if (data.v === 2 && data.vels) {
+            snap.patternVels = Array.from({ length: 16 }, () => new Array(width).fill(null));
+            for (const [key, vs] of Object.entries(data.vels)) {
+                const [t, s] = key.split(",").map(Number);
+                if (Array.isArray(vs)) snap.patternVels[t][s] = [...vs];
+            }
+        }
         return snap;
+    };
+    // Hash-vs-state equality that understands both link formats:
+    // decode the hash and compare identity encodings.
+    const lpHashMatches = (hashStr, snap) => {
+        try { return lpEncode(lpDecode(hashStr)) === lpEncode(snap); }
+        catch (e) { return false; }
     };
     const lpCellText = (snap, t, s) => {
         if (!snap.pattern[t][s]) return "nothing";
@@ -2141,15 +2265,16 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     };
     const lpSyncHash = () => {
-        try { history.replaceState(null, "", "#s=" + lpEncode(lpSnapshot())); } catch (e) {}
+        try { history.replaceState(null, "", "#s=" + lpEncodeLink(lpSnapshot())); } catch (e) {}
     };
     const lpDoApply = (snap) => {
-        // §3f: a link-loaded song state gets its velocities back
-        // (see lpRestoredVels) before it becomes the machine's state.
-        const full = JSON.parse(JSON.stringify(lpRestoredVels(snap)));
+        // §3f/§3i: a loaded song state gets its velocities back
+        // (see lpRestoredVels) and its layer context from the same
+        // (exact or fuzzy) identification, on every load path.
+        const { snap: full, slug } = lpRestoreLoad(snap);
         lpApply(full);
         lpLastLoaded = JSON.parse(JSON.stringify(full));
-        lpSetLayerContext(lpIdentifySong(full));
+        lpSetLayerContext(slug);
         lpSyncHash();
     };
     // --- the guard bar: one bar, two modes (confirm / notice+Undo) ---
@@ -2169,9 +2294,10 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const lpUndoStash = () => {
         if (!lpStashSnap) { lpBarHide(); return; }
-        lpApply(JSON.parse(JSON.stringify(lpStashSnap)));
+        const { snap: full, slug } = lpRestoreLoad(lpStashSnap);
+        lpApply(full);
         lpLastLoaded = null; // the restored loop is the player's own work again
-        lpSetLayerContext(null);
+        lpSetLayerContext(slug);
         lpSyncHash();
         lpBarHide();
     };
@@ -2229,7 +2355,7 @@ document.addEventListener("DOMContentLoaded", () => {
         lpStarts.innerHTML = "";
         const mk = (label, snap, isGoal) => {
             const a = document.createElement("a");
-            a.href = "#s=" + lpEncode(snap);
+            a.href = "#s=" + lpEncodeLink(snap);
             a.textContent = label;
             // Apply on click as well as via the hash: re-clicking the
             // link whose state is already in the URL fires no
@@ -2298,12 +2424,12 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             // Already the loaded state (a start-link click applied it
             // directly): don't re-apply or overwrite its message.
-            if (lpEncode(lpSnapshot()) === location.hash.slice(3)) return true;
+            if (lpHashMatches(location.hash.slice(3), lpSnapshot())) return true;
             // A start-link click may have parked this exact load
             // behind the guard's confirm bar — the hash change must
             // not sneak it past the confirm.
             if (lpPending && lpPending.kind === "load" &&
-                location.hash === "#s=" + lpEncode(lpPending.snap)) return true;
+                lpHashMatches(location.hash.slice(3), lpPending.snap)) return true;
             const decoded = lpDecode(location.hash.slice(3));
             if (lpIsUserWork()) {
                 // A followed link applies (it is an explicit intent),
@@ -2374,7 +2500,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         });
         document.getElementById("lp-copylink").addEventListener("click", async (ev) => {
-            const url = location.origin + location.pathname + "#s=" + lpEncode(lpSnapshot());
+            const url = location.origin + location.pathname + "#s=" + lpEncodeLink(lpSnapshot());
             try { await navigator.clipboard.writeText(url); }
             catch (e) { window.prompt("Copy this link:", url); }
             const btn = ev.currentTarget;
@@ -2389,8 +2515,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (panel) panel.style.display = "none";
     }
     window.__loopproof = { snapshot: lpSnapshot, apply: lpApply,
-        encode: lpEncode, decode: lpDecode, diff: lpDiff, check: lpRunCheck,
-        setLayerContext: lpSetLayerContext, identifySong: lpIdentifySong };
+        encode: lpEncode, encodeLink: lpEncodeLink, decode: lpDecode,
+        diff: lpDiff, check: lpRunCheck,
+        setLayerContext: lpSetLayerContext, identifySong: lpIdentifySong,
+        fuzzyMatch: (snap) => { const m = lpFuzzyMatch(snap);
+            return m ? { slug: m.slug, agreement: m.agreement } : null; } };
     aamInitPlayerUI();
     window.__aamPlayers = {
         current: () => ({ ...aamCurrentPlayer() }),

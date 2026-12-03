@@ -33,11 +33,41 @@
     "15": 54
   },
   "noteSamples": {
+    "36": "bass_c1",
+    "37": "bass_cs1",
+    "43": "bass_g1",
+    "44": "bass_gs1",
+    "45": "bass_a1",
+    "46": "bass_as1",
+    "47": "bass_b1",
+    "48": "bass_c2",
+    "49": "bass_cs2",
+    "50": "bass_d2",
+    "52": "bass_e2",
+    "55": "mel_g3",
+    "56": "mel_gs3",
+    "57": "mel_a3",
+    "58": "mel_as3",
+    "59": "mel_b3",
+    "60": "mel_c4",
+    "61": "mel_cs4",
+    "62": "mel_d4",
+    "63": "mel_ds4",
+    "64": "mel_e4",
+    "65": "mel_f4",
+    "66": "mel_fs4",
+    "67": "mel_g4",
+    "68": "mel_gs4",
+    "69": "mel_a4",
     "70": "mel_as4",
     "71": "mel_b4",
     "72": "mel_c5",
+    "73": "mel_cs5",
+    "74": "mel_d5",
     "75": "mel_ds5",
-    "77": "mel_f5"
+    "76": "mel_e5",
+    "77": "mel_f5",
+    "78": "mel_fs5"
   },
   "mix": {
     "mel_b3": {
@@ -105,6 +135,102 @@
       "pan": 0.0
     },
     "stab_fsm": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "bass_a1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_as1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_b1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_d2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_g1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "mel_a3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_as3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs5": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d5": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e5": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_f4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs5": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs4": {
       "gain": 0.42,
       "pan": 0.0
     }
