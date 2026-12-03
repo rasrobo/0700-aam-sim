@@ -1656,6 +1656,94 @@ body {
     font-family: var(--font-mono);
 }
 
+/* Release notes panel (rendered from release-notes.js) */
+#modal-release-notes .modal-body {
+    max-height: 62vh;
+    overflow-y: auto;
+}
+
+.relnotes-entry {
+    margin-bottom: 18px;
+}
+
+.relnotes-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.relnotes-version {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: #e6a800;
+}
+
+.relnotes-date {
+    font-size: 11px;
+    color: #8c91a4;
+}
+
+.relnotes-notes {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.relnotes-notes li {
+    font-size: 12.5px;
+    color: #a8aebb;
+    line-height: 1.5;
+    margin-bottom: 5px;
+}
+
+.relnotes-foot {
+    font-size: 11.5px;
+    color: #8c91a4;
+    border-top: 1px solid #282b36;
+    padding-top: 10px;
+    margin-top: 4px;
+}
+
+.relnotes-foot a {
+    color: #00d2ff;
+    text-decoration: none;
+}
+
+.relnotes-foot a:hover {
+    text-decoration: underline;
+}
+
+/* --- ALL TRACKS overview (below the device, with the LEARN panel) --- */
+#alltracks-panel { width: min(1220px, 94vw); margin: 0 auto 26px; padding: 12px 18px;
+  background: #10131a; border: 1px solid #232833; border-radius: 10px;
+  box-sizing: border-box; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: #cfd6e1; }
+#alltracks-panel .out-label { color: #9aa4b2; font-size: 12px; font-weight: 700;
+  letter-spacing: 0.14em; }
+#alltracks-panel .at-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 8px; }
+#alltracks-panel .at-sub { color: #79828f; font-size: 12px; }
+#at-lanes { position: relative; }
+#at-playhead { position: absolute; top: 0; bottom: 0; display: none;
+  background: rgba(255, 255, 255, 0.28); border-left: 2px solid #fff;
+  pointer-events: none; z-index: 2; }
+.at-lane { display: flex; align-items: center; gap: 10px; padding: 2.5px 0;
+  cursor: pointer; border-radius: 4px; }
+.at-lane:hover { background: rgba(255, 255, 255, 0.04); }
+.at-label { flex: 0 0 172px; text-align: right; font-family: var(--font-mono);
+  font-size: 10.5px; color: #9aa4b2; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.at-lane.selected .at-label { color: #e6a800; font-weight: 700; }
+.at-cells { position: relative; flex: 1; height: 22px; background: #0b0e14;
+  border-radius: 4px; }
+.at-block { position: absolute; bottom: 0; height: 100%; min-width: 2px;
+  border-radius: 1px; background: linear-gradient(180deg, #f5ae0d, #ffa700);
+  opacity: 0.9; }
+.at-block.pitched { height: 38%; }
+.at-empty { color: #79828f; font-size: 12.5px; margin: 6px 0 2px; }
+.at-empty.hidden { display: none; }
+
 /* performance flash: shows which pad is sounding */
 .pad.hit-flash {
     outline: 3px solid #f97316;

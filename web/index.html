@@ -33,6 +33,7 @@
                     </svg>
                     <span>4K DEMO VIDEO</span>
                 </a>
+                <button id="btn-release-notes" title="What's new — the simulator's release notes">☰ RELEASE NOTES</button>
                 <button id="btn-toggle-keys" title="Show Keyboard Shortcuts">⌨ KEY MAP</button>
                 <button id="btn-fullscreen" title="Toggle Fullscreen">⛶ EXPAND</button>
             </div>
@@ -547,6 +548,18 @@
                 of that step.</p>
         </section>
 
+        <!-- ALL TRACKS overview: page chrome below the device (like the
+             LEARN panel) — NOT a device screen. Rendered by alltracks.js
+             from the live machine state. -->
+        <section id="alltracks-panel" aria-label="All tracks overview">
+            <div class="at-head">
+                <span class="out-label">ALL TRACKS</span>
+                <span class="at-sub">every layer in the loop — click a lane to open that track on the device</span>
+            </div>
+            <div id="at-lanes"><div id="at-playhead"></div></div>
+            <p id="at-empty" class="at-empty hidden">No notes in the loop yet — strike a pad with REC / OVERDUB, or load a song in the LEARN panel above.</p>
+        </section>
+
         <!-- Keyboard Shortcut Overlay Modal -->
         <div id="modal-keymap" class="modal-overlay hidden">
             <div class="modal-card">
@@ -601,6 +614,24 @@
         </div>
     </div>
 
+    <!-- Release notes modal: version history, rendered from
+         release-notes.js. Page chrome only — not part of the hardware face. -->
+    <div id="modal-release-notes" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>Release Notes — 0700-AAM Simulator</h2>
+                <button class="modal-close" id="relnotes-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="relnotes-list"></div>
+                <p class="relnotes-foot">The same notes live in the repo:
+                    <a href="https://github.com/rasrobo/0700-aam-sim/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">CHANGELOG.md</a> ·
+                    <a href="https://github.com/rasrobo/0700-aam-sim/releases" target="_blank" rel="noopener noreferrer">GitHub releases</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
     <!-- Guide layer (page-level overlays, not part of the hardware
          face): the hover-help tooltip and the guided-tour spotlight
          + dialog. Driven from app.js (GUIDE_HELP / tour code). -->
@@ -623,5 +654,7 @@
     <script src="app.js?v=c2092d1"></script>
     <script src="match.js?v=c2092d1"></script>
     <script src="stages.js?v=c2092d1"></script>
+    <script src="release-notes.js"></script>
+    <script src="alltracks.js"></script>
 </body>
 </html>
