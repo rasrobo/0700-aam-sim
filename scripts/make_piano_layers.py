@@ -37,6 +37,16 @@ github.com/sgossner/VCSL, before any of this was built):
     lane exactly as it did for the e-piano kit (see below), so the
     layers contribute TIMBRE; each layer is peak-normalised to the kit
     standard like every other kit sample.
+  * §3l extension (2026-12-03): keycenters 30 (F#0) and 33 (A0) added
+    from the same SFZ (regions lokey 29-31 / 32-34, pitch_keycenter
+    30 / 33, per-layer tunes +2/-2/-1/-4 and +6/+1/-6/-6 cents,
+    offsets 0) so Moonlight's WRITTEN bass pitches 30-35 have native
+    samples. Until §3l the kit stopped at 36 and the sequential
+    Moonlight reference (which states the bass as written, undoing
+    the old keygroup displacement) would have bent those notes
+    +1..+6 semitones at playback rate. Coverage: 30->30, 31->30,
+    32->33, 33->33, 34->33, 35->36 — every new pitch within one
+    semitone of its keycenter, same bound as the rest of the kit.
 
 Recipe (the shipped kit's conventions, same as make_kit_notes.py):
   * Per struck pitch and layer: take the SFZ region's source file,
@@ -89,6 +99,8 @@ LAYER_BOUNDS = [54, 83, 106, 127]  # hivel per layer, from VCSL's SFZ
 # keycenter -> layer -> (source file, tune cents, offset samples).
 # Transcribed from VCSL's "Grand Piano, Kawai.sfz" (sfz branch).
 KC_TABLE = {
+    30: {1: ("GPiano_sus_F#0_v1_rr1_Player.wav", 2, 0), 2: ("GPiano_sus_F#0_v2_rr1_Player.wav", -2, 0), 3: ("GPiano_sus_F#0_v3_rr1_Player.wav", -1, 0), 4: ("GPiano_sus_F#0_v4_rr1_Player.wav", -4, 0)},
+    33: {1: ("GPiano_sus_A0_v1_rr1_Player.wav", 6, 0), 2: ("GPiano_sus_A0_v2_rr1_Player.wav", 1, 0), 3: ("GPiano_sus_A0_v3_rr1_Player.wav", -6, 0), 4: ("GPiano_sus_A0_v4_rr1_Player.wav", -6, 0)},
     36: {1: ("GPiano_sus_C1_v1_rr1_Player.wav", 14, 0), 2: ("GPiano_sus_C1_v2_rr1_Player.wav", 3, 0), 3: ("GPiano_sus_C1_v3_rr1_Player.wav", -1, 0), 4: ("GPiano_sus_C1_v4_rr1_Player.wav", -2, 0)},
     39: {1: ("GPiano_sus_D#1_v1_rr1_Player.wav", 8, 0), 2: ("GPiano_sus_D#1_v2_rr1_Player.wav", 6, 29), 3: ("GPiano_sus_D#1_v3_rr1_Player.wav", 2, 0), 4: ("GPiano_sus_D#1_v4_rr1_Player.wav", 1, 0)},
     42: {1: ("GPiano_sus_F#1_v1_rr1_Player.wav", 1, 0), 2: ("GPiano_sus_F#1_v2_rr1_Player.wav", 0, 0), 3: ("GPiano_sus_F#1_v3_rr1_Player.wav", -4, 0), 4: ("GPiano_sus_F#1_v4_rr1_Player.wav", -5, 0)},
@@ -113,6 +125,7 @@ KC_TABLE = {
 
 # pitch -> covering keycenter, from the SFZ regions' lokey/hikey spans.
 COVER = {
+    30: 30, 31: 30, 32: 33, 33: 33, 34: 33, 35: 36,
     36: 36, 37: 36, 38: 39, 39: 39, 40: 39, 41: 42, 42: 42, 43: 42,
     44: 45, 45: 45, 46: 45, 47: 48, 48: 48, 49: 48, 50: 50, 51: 50,
     52: 52, 53: 52, 54: 54, 55: 54, 56: 56, 57: 56, 58: 58, 59: 58,
@@ -124,6 +137,8 @@ COVER = {
 # Every pitch the five LEARN songs strike (references.js, references +
 # start states) -> the kit base name its layer files hang off.
 STRUCK_BASE = {
+    30: "bass_fs0", 32: "bass_gs0", 33: "bass_a0", 34: "bass_as0",
+    35: "bass_b0",
     36: "bass_c1", 37: "bass_cs1", 38: "bass_ds1", 40: "bass_e1",
     41: "bass_f1", 42: "bass_fs1", 43: "bass_g1", 44: "bass_gs1",
     45: "bass_a1", 46: "bass_as1", 47: "bass_b1", 48: "bass_c2",
@@ -139,6 +154,8 @@ STRUCK_BASE = {
 # Every pitched base file in the kit (pads + noteSamples targets),
 # re-rendered from layer 3 so the whole pitched kit speaks grand.
 ALL_BASES = {
+    "bass_fs0": 30, "bass_gs0": 32, "bass_a0": 33, "bass_as0": 34,
+    "bass_b0": 35,
     "bass_c1": 36, "bass_cs1": 37, "bass_ds1": 38, "bass_e1": 40,
     "bass_f1": 41, "bass_fs1": 42, "bass_g1": 43, "bass_gs1": 44,
     "bass_a1": 45, "bass_as1": 46, "bass_b1": 47, "bass_c2": 48,
@@ -152,7 +169,9 @@ ALL_BASES = {
     "hook_e4": 64, "hook_fs4": 66, "hook_gs4": 68,
 }
 
-NEW_BASE_GAIN = {"bass_ds1": 0.5, "bass_f1": 0.5, "mel_fs3": 0.42}
+NEW_BASE_GAIN = {"bass_ds1": 0.5, "bass_f1": 0.5, "mel_fs3": 0.42,
+                 "bass_fs0": 0.5, "bass_gs0": 0.5, "bass_a0": 0.5,
+                 "bass_as0": 0.5, "bass_b0": 0.5}
 
 
 def read_mono(path):

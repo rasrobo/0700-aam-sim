@@ -136,7 +136,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     check("learn: Moonlight load fills the grid", s.hits > 0, `hits=${s.hits}`);
     await clearLogs();
     await page.click("#btn-play-start");
-    await sleep(5000); // > 1 full loop at 54.1 BPM (4.43 s)
+    // §3l: 13 s at 81 BPM covers steps 0-70 — past the melody's
+    // first onsets (step 57), so all four pitched roles sound.
+    await sleep(13000);
     await page.click("#btn-stop");
     const mLearn = await moonMedians();
     check("learn: Moonlight sounded medians match 107/48/60/54 (±5)",
@@ -148,7 +150,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         window.__simState.pattern.flat().filter(Boolean).length > 0, { timeout: 20000 });
     await clearLogs();
     await page.click("#btn-play");
-    await sleep(5000);
+    // §3l: the v1 fold link upgrades to the 168-step state at
+    // load (lpFoldMatch); same 13 s window as the LEARN leg.
+    await sleep(13000);
     await page.click("#btn-stop");
     const mLink = await moonMedians();
     check("link: Stephan's v1 Moonlight link plays at 107/48/60/54 (±5)",
