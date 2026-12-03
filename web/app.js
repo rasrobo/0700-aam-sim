@@ -1418,7 +1418,30 @@ document.addEventListener("DOMContentLoaded", () => {
         return [...set].sort((a, b) => b - a);
     }
 
+    // The ruler's beat numbers must span the same columns as the
+    // cells below them: one span per beat (4 steps), labelled with
+    // its beat-in-bar number. For a 16-step loop that reproduces
+    // exactly the static 1·2·3·4 the markup ships with; wider
+    // patterns (48, 168 steps) get their full beat count so the
+    // numbers stay aligned with the columns.
+    let gridBeatsBuilt = 0;
+    function renderGridBeats() {
+        const beats = Math.max(1, Math.round(state.totalSteps / 4));
+        if (beats === gridBeatsBuilt) return;
+        const el = document.querySelector(".grid-beats");
+        if (!el) return;
+        el.innerHTML = "";
+        el.style.gridTemplateColumns = `repeat(${beats}, 1fr)`;
+        for (let b = 0; b < beats; b++) {
+            const s = document.createElement("span");
+            s.textContent = (b % 4) + 1;
+            el.appendChild(s);
+        }
+        gridBeatsBuilt = beats;
+    }
+
     function renderGrid() {
+        renderGridBeats();
         const nameEl = document.getElementById("grid-track-name");
         if (nameEl) nameEl.textContent = `TRK ${pad2(viewTrack + 1)} · ${audio.instruments[viewTrack].name.toUpperCase()}`;
         const rowsEl = document.getElementById("grid-rows");
@@ -1436,6 +1459,14 @@ document.addEventListener("DOMContentLoaded", () => {
             row.appendChild(ruler);
             const cells = document.createElement("div");
             cells.className = "grid-cells";
+            // The column count follows the loaded pattern's width.
+            // The stylesheet default (repeat(16, 1fr)) is only right
+            // for a 16-step loop: at 48 or 168 steps the extra cells
+            // wrap into stacked sub-rows inside the 31px row and the
+            // note blocks flatten into invisible stripes — the
+            // "grid seems blank when playing" report of 2026-12-03
+            // (Moonlight's 168-step strain on TRK 01).
+            cells.style.gridTemplateColumns = `repeat(${state.totalSteps}, 1fr)`;
             for (let s = 0; s < state.totalSteps; s++) {
                 const cell = document.createElement("div");
                 cell.className = "grid-cell" + (s % 4 === 0 ? " beat" : "");
@@ -1496,6 +1527,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const lane = document.getElementById("grid-lane-bars");
         if (lane) {
             lane.innerHTML = "";
+            // Same width rule as the note rows above (see mkRow):
+            // one column per step, whatever the loaded width is.
+            lane.style.gridTemplateColumns = `repeat(${state.totalSteps}, 1fr)`;
             for (let s = 0; s < state.totalSteps; s++) {
                 const bar = document.createElement("div");
                 bar.className = "lane-bar";
@@ -2465,6 +2499,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (lpBarMode !== "confirm" || !lpPending) return;
         const p = lpPending; lpPending = null;
         if (p.kind === "load") lpDoApply(p.snap); else p.run();
+        // Keep the panel truthful: it may still be showing the
+        // "your loop is untouched" note from when this load parked.
+        const resEl = document.getElementById("lp-result");
+        if (resEl) {
+            resEl.innerHTML = "";
+            const note = document.createElement("div");
+            note.className = "lp-verdict ok";
+            note.textContent = p.doneText;
+            resEl.appendChild(note);
+        }
         lpBarShow("notice",
             `${p.doneText} Your previous loop was saved to your player slot.`,
             "Undo", "Dismiss");
@@ -2626,20 +2670,39 @@ document.addEventListener("DOMContentLoaded", () => {
         const lpLoadSong = () => {
             const song = lpRefs[lpSongSel.value];
             if (!song) return;
-            // Guarded: if the machine holds the player's own built
-            // loop, the load waits behind the confirm bar (and the
-            // loop is stashed) instead of silently replacing it.
-            // lpDoApply inside the guard keeps the shareable #s=
-            // link in step via replaceState, as before.
-            const applied = lpGuardedLoad(song.reference, `"${song.title}"`, "Load song");
+            // Picking a song SWITCHES to it, immediately (Stephan,
+            // 2026-12-03: "switching songs in learn does not clear
+            // current song in memory and switch"). The guarded load
+            // parked the switch behind the confirm bar whenever the
+            // machine held anything the guard counted as the player's
+            // own work — which includes every Stages start state and
+            // half-built stage (those arrive via LP.apply, so they
+            // never match lpLastLoaded), i.e. exactly what a learner
+            // has in the machine when they reach for the selector.
+            // A song pick is explicit intent, so it takes the same
+            // path as a followed #s= link: the outgoing loop is
+            // stashed to the player slot first and the notice bar
+            // offers Undo, so nothing is silently lost. The confirm
+            // guard still covers the Start links and the destructive
+            // actions (CLEAR / RANDOM). lpDoApply keeps the shareable
+            // #s= link in step via replaceState, as before.
+            const replacing = lpIsUserWork();
+            if (replacing) lpStashNow(`"${song.title}"`);
+            lpPending = null;
+            lpDoApply(song.reference);
             if (lpResult) {
                 lpResult.innerHTML = "";
                 const note = document.createElement("div");
                 note.className = "lp-verdict ok";
-                note.textContent = applied
-                    ? `Loaded "${song.title}" into the machine \u2014 press PLAY to hear it. The Start links below load the loop as it stands at each step of the tutorial instead.`
-                    : `Your loop is untouched \u2014 confirm above to load "${song.title}", or keep building.`;
+                note.textContent = `Loaded "${song.title}" into the machine \u2014 press PLAY to hear it. The Start links below load the loop as it stands at each step of the tutorial instead.`;
                 lpResult.appendChild(note);
+            }
+            if (replacing) {
+                lpBarShow("notice",
+                    `Loaded "${song.title}" into the machine. Your previous loop was saved to your player slot.`,
+                    "Undo", "Dismiss");
+            } else {
+                lpBarHide();
             }
         };
         lpSongSel.addEventListener("change", () => { lpRenderStarts(); lpLoadSong(); });

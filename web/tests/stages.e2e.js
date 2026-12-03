@@ -244,12 +244,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // ---------- Exit + free play non-regression ----------
     await page.click("#stg-exit");
     await page.select("#lp-song", "canon-in-d");
-    // The learner's built loop is user work, so the replacement guard asks
-    // first (players layer) — confirm the load like a user would.
+    // Song select SWITCHES immediately (2026-12-03 fix): the built
+    // loop is stashed to the player slot and the notice bar offers
+    // Undo — it is not a confirm, so do NOT click its primary (that
+    // would undo the load). Dismiss it like a user moving on would.
     await sleep(200);
-    const guardShown = await page.evaluate(() =>
+    const noticeShown = await page.evaluate(() =>
         !document.getElementById("loop-notice").classList.contains("hidden"));
-    if (guardShown) { await page.click("#loop-notice-primary"); await sleep(200); }
+    if (noticeShown) { await page.click("#loop-notice-secondary"); await sleep(200); }
     s = await S();
     const canon = await ref("canon-in-d");
     check("non-regression: song select still loads the finished loop",
@@ -259,9 +261,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // ---------- §3h: Rising Sun stages run on the 48-step cycle ----------
     await page.select("#lp-song", "house-of-the-rising-sun");
     await sleep(200);
-    const guard2 = await page.evaluate(() =>
+    // Same notice-bar contract as above: a visible bar after a song
+    // select is the Undo notice, never a pending confirm.
+    const notice2 = await page.evaluate(() =>
         !document.getElementById("loop-notice").classList.contains("hidden"));
-    if (guard2) { await page.click("#loop-notice-primary"); await sleep(200); }
+    if (notice2) { await page.click("#loop-notice-secondary"); await sleep(200); }
     await page.click("#stg-start");
     await sleep(150);
     check("§3h stages: card opens at Stage 1 of 8 — Drums",
