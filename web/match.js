@@ -17,8 +17,8 @@
  *      about the musician:
  *        - every required cell must be present, at the right step,
  *          with the right pitches (keygroup notes compared as sets);
- *        - extra hits are allowed ONLY if they sit on the 16-step
- *          grid (every pattern cell does, by construction) and are
+ *        - extra hits are allowed ONLY if they sit on the song's
+ *          step grid (every pattern cell does, by construction) and are
  *          IN KEY — every pitch class of the extra's notes belongs
  *          to the song's key set. Unpitched extras (drum hits, plain
  *          pad hits with no recorded pitch) are always allowed.
@@ -43,18 +43,24 @@
 
     const TRACKS = 16, STEPS = 16;
 
+    // §3h: a song's states may be wider than the factory 16 steps
+    // (Rising Sun's sequential re-encode is 48). Every loop below
+    // iterates the width of the state it is actually reading.
+    const widthOf = (state) => (state.pattern[0] || []).length || STEPS;
+
     const normNotes = (ns) => (ns && ns.length ? [...ns].sort((a, b) => a - b) : null);
     const notesEq = (a, b) => JSON.stringify(normNotes(a)) === JSON.stringify(normNotes(b));
 
-    const emptyState = () => ({
-        pattern: Array.from({ length: TRACKS }, () => new Array(STEPS).fill(false)),
-        patternNotes: Array.from({ length: TRACKS }, () => new Array(STEPS).fill(null)),
+    const emptyState = (width) => ({
+        pattern: Array.from({ length: TRACKS }, () => new Array(width || STEPS).fill(false)),
+        patternNotes: Array.from({ length: TRACKS }, () => new Array(width || STEPS).fill(null)),
     });
 
     /** All sounding cells of a state: [{track, step, notes}] (notes null = unpitched). */
     function cellsOf(state) {
         const out = [];
-        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < STEPS; s++) {
+        const W = widthOf(state);
+        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < W; s++) {
             if (state.pattern[t][s]) out.push({ track: t, step: s, notes: normNotes(state.patternNotes[t][s]) });
         }
         return out;
@@ -68,7 +74,8 @@
      */
     function layerDiff(prev, next) {
         const out = [];
-        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < STEPS; s++) {
+        const W = widthOf(next);
+        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < W; s++) {
             if (!next.pattern[t][s]) continue;
             if (prev.pattern[t][s] && notesEq(prev.patternNotes[t][s], next.patternNotes[t][s])) continue;
             out.push({ track: t, step: s, notes: normNotes(next.patternNotes[t][s]) });
@@ -80,7 +87,8 @@
     function deriveKeySet(song) {
         const pcs = new Set();
         const ref = song.reference;
-        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < STEPS; s++) {
+        const W = widthOf(ref);
+        for (let t = 0; t < TRACKS; t++) for (let s = 0; s < W; s++) {
             const ns = ref.pattern[t][s] ? ref.patternNotes[t][s] : null;
             if (ns) ns.forEach(n => pcs.add(((n % 12) + 12) % 12));
         }
@@ -196,9 +204,10 @@
                 wrongPitch.push({ ...cell, mine });
             }
         }
+        const W = widthOf(learner);
         for (let t = 0; t < TRACKS; t++) {
             if (!stage.tracks.includes(t)) continue;
-            for (let s = 0; s < STEPS; s++) {
+            for (let s = 0; s < W; s++) {
                 if (!learner.pattern[t][s]) continue;
                 if (targetOnTracks.has(cellKey(t, s))) continue;
                 const notes = normNotes(learner.patternNotes[t][s]);
@@ -214,5 +223,5 @@
         };
     }
 
-    return { TRACKS, STEPS, normNotes, notesEq, emptyState, cellsOf, layerDiff, deriveKeySet, deriveStages, checkAttempt, hintFor };
+    return { TRACKS, STEPS, widthOf, normNotes, notesEq, emptyState, cellsOf, layerDiff, deriveKeySet, deriveStages, checkAttempt, hintFor };
 });

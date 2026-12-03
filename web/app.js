@@ -293,7 +293,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const track = keygroupNote != null ? state.keygroupPad : padIndex;
             state.pattern[track][step] = true;
-            if (!state.patternVels) state.patternVels = blankPatternVels();
+            if (!state.patternVels) state.patternVels = blankPatternVels(state.totalSteps);
             if (keygroupNote != null) {
                 if (!Array.isArray(state.patternNotes[track][step])) {
                     state.patternNotes[track][step] = [];
@@ -705,17 +705,22 @@ document.addEventListener("DOMContentLoaded", () => {
         el.classList.add("active");
         setTimeout(() => el.classList.remove("active"), 220);
     };
-    const blankPatternVels = () =>
-        Array.from({ length: 16 }, () => new Array(16).fill(null));
+    const blankPatternVels = (width) =>
+        Array.from({ length: 16 }, () => new Array(width || 16).fill(null));
     const clonePattern = () => JSON.parse(JSON.stringify({
         pattern: state.pattern, patternNotes: state.patternNotes,
         patternVels: state.patternVels }));
     const applyPattern = (data) => {
         state.pattern = data.pattern;
         state.patternNotes = data.patternNotes;
+        // §3h: the pattern's own width is the song's step count —
+        // a LEARN state may be wider than the factory 16 steps
+        // (Rising Sun's sequential re-encode is 48). The sequencer
+        // wraps on totalSteps, so the loaded width IS the cycle.
+        state.totalSteps = (data.pattern[0] || []).length || 16;
         // §3e: velocity data replaces alongside the notes it belongs
         // to; a state without any gets a blank lane (flat default).
-        state.patternVels = data.patternVels || blankPatternVels();
+        state.patternVels = data.patternVels || blankPatternVels(state.totalSteps);
         refreshStepGrid();
         refreshLcd();
     };
@@ -1338,7 +1343,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // --- Grid View: piano roll for the selected track ---
     function trackPitches(t) {
         const set = new Set();
-        for (let s = 0; s < 16; s++) {
+        for (let s = 0; s < state.totalSteps; s++) {
             const ns = state.patternNotes[t][s];
             if (state.pattern[t][s] && ns) ns.forEach(n => set.add(n));
         }
@@ -1363,7 +1368,7 @@ document.addEventListener("DOMContentLoaded", () => {
             row.appendChild(ruler);
             const cells = document.createElement("div");
             cells.className = "grid-cells";
-            for (let s = 0; s < 16; s++) {
+            for (let s = 0; s < state.totalSteps; s++) {
                 const cell = document.createElement("div");
                 cell.className = "grid-cell" + (s % 4 === 0 ? " beat" : "");
                 const ns = state.patternNotes[t][s];
@@ -1423,7 +1428,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const lane = document.getElementById("grid-lane-bars");
         if (lane) {
             lane.innerHTML = "";
-            for (let s = 0; s < 16; s++) {
+            for (let s = 0; s < state.totalSteps; s++) {
                 const bar = document.createElement("div");
                 bar.className = "lane-bar";
                 const cv = state.patternVels ? state.patternVels[t][s] : null;
@@ -1439,8 +1444,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const grid = document.getElementById("stepseq-grid");
         if (!grid) return;
         grid.innerHTML = "";
+        // §3h: the length readout follows the loaded pattern's
+        // width (48 for Rising Sun's sequential re-encode).
+        const lenEl = document.getElementById("ss-track-length");
+        if (lenEl) lenEl.textContent = `${state.totalSteps} Steps`;
         const t = viewTrack;
-        for (let s = 0; s < 16; s++) {
+        for (let s = 0; s < state.totalSteps; s++) {
             const col = document.createElement("div");
             col.className = "ss-col";
             const area = document.createElement("div");
@@ -1523,8 +1532,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (ph) {
             ph.style.display = "block";
             // Offset past the note-name ruler column (64px, --ruler-w).
-            ph.style.left = `calc(64px + (100% - 64px) * ${step / 16})`;
-            ph.style.width = `calc((100% - 64px) / 16)`;
+            ph.style.left = `calc(64px + (100% - 64px) * ${step / state.totalSteps})`;
+            ph.style.width = `calc((100% - 64px) / ${state.totalSteps})`;
         }
         // "Now" text: everything sounding on this step, and the
         // selected track's own line for the Grid / Step Seq views.
@@ -1593,8 +1602,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // Step Sequencer Toolbar Actions
     document.getElementById("btn-clear-seq").addEventListener("click", () => {
         const doClear = () => {
+            // §3h: clear the pattern's full width, not just the
+            // factory 16 steps.
             for (let t = 0; t < 16; t++) {
-                for (let s = 0; s < 16; s++) {
+                for (let s = 0; s < state.pattern[t].length; s++) {
                     state.pattern[t][s] = false;
                     state.patternNotes[t][s] = null;
                     if (state.patternVels) state.patternVels[t][s] = null;
@@ -1612,7 +1623,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-random-seq").addEventListener("click", () => {
         const doRandom = () => {
             for (let t = 0; t < 16; t++) {
-                for (let s = 0; s < 16; s++) {
+                for (let s = 0; s < state.pattern[t].length; s++) {
                     const prob = t === 0 ? 0.35 : (t === 2 ? 0.65 : 0.15);
                     state.pattern[t][s] = Math.random() < prob;
                 }
@@ -1946,8 +1957,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const g = lpLayerCtx && lpLayerCtx.gates[String(track)];
         if (typeof g === "number") return g;
         if (g && typeof g === "object") {
+            // §3h: a per-step map for a track whose layers strike
+            // on every step and so cannot be separated by parity
+            // (Rising Sun's track 8 on the 48-step grid).
+            if (g.steps && typeof g.steps[String(step)] === "number")
+                return g.steps[String(step)];
             const v = step % 2 === 0 ? g.even : g.odd;
             if (typeof v === "number") return v;
+            if (typeof g.default === "number") return g.default;
         }
         return LP_DEFAULT_GATE_STEPS;
     };
@@ -1998,7 +2015,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // another note's velocity. Identification guarantees the
         // cells are set-equal, so every note finds its own velocity.
         // Unpitched cells (drums) keep the reference's lane as-is.
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < snap.pattern[t].length; s++) {
             const ns = snap.patternNotes && snap.patternNotes[t][s];
             const refNs = m.state.patternNotes && m.state.patternNotes[t][s];
             const cell = vels[t][s];
@@ -2025,7 +2042,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     const lpEncode = (snap) => {
         const cells = {};
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < snap.pattern[t].length; s++) {
             if (snap.pattern[t][s]) {
                 const ns = snap.patternNotes[t][s];
                 cells[`${t},${s}`] = ns ? [...ns].sort((a, b) => a - b) : [];
@@ -2045,9 +2062,17 @@ document.addEventListener("DOMContentLoaded", () => {
                      patternNotes: data.patternNotes,
                      patternVels: data.patternVels };
         }
+        // §3h: the decoded width follows the widest cell the link
+        // carries (a 48-step song's link decodes 48 wide), never
+        // narrower than the factory 16.
+        let width = 16;
+        for (const key of Object.keys(data.cells || {})) {
+            const s = Number(key.split(",")[1]);
+            if (s + 1 > width) width = s + 1;
+        }
         const snap = { bpm: data.bpm ?? 120,
-            pattern: Array.from({ length: 16 }, () => new Array(16).fill(false)),
-            patternNotes: Array.from({ length: 16 }, () => new Array(16).fill(null)) };
+            pattern: Array.from({ length: 16 }, () => new Array(width).fill(false)),
+            patternNotes: Array.from({ length: 16 }, () => new Array(width).fill(null)) };
         for (const [key, ns] of Object.entries(data.cells || {})) {
             const [t, s] = key.split(",").map(Number);
             snap.pattern[t][s] = true;
@@ -2064,7 +2089,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const lpDiff = (mine, ref) => {
         const diffs = [];
         let match = 0;
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        const width = ref.pattern[0].length;
+        for (let t = 0; t < 16; t++) for (let s = 0; s < width; s++) {
             const a = mine.pattern[t][s], b = ref.pattern[t][s];
             const an = a && mine.patternNotes[t][s] ? [...mine.patternNotes[t][s]].sort((x, y) => x - y) : [];
             const bn = b && ref.patternNotes[t][s] ? [...ref.patternNotes[t][s]].sort((x, y) => x - y) : [];
@@ -2072,7 +2098,7 @@ document.addEventListener("DOMContentLoaded", () => {
             diffs.push({ track: t, step: s, mine: lpCellText(mine, t, s),
                          ref: lpCellText(ref, t, s) });
         }
-        return { match, total: 256, diffs };
+        return { match, total: 16 * width, diffs };
     };
     // ============================================================
     // Replacement guard — every destructive replacement of the

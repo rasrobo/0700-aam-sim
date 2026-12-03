@@ -12,6 +12,9 @@
  *   - §3f: a Moonlight state loaded via its own #s= share link (the
  *     compact format carries no velocities) still strikes at the
  *     reference's stored velocities; a non-song link gains none.
+ *   - §3h: Rising Sun's sequential re-encode — the loaded data is
+ *     the 48-step cycle, and one full played cycle's strike stream
+ *     equals the reference step for step at the produced duration.
  *   - Transport non-regression: STOP halts, CLEAR empties.
  * Run:  NODE_PATH=<dir with puppeteer-core> node web/tests/playback.e2e.js
  */
@@ -171,22 +174,36 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     const stepB = await page.evaluate(() => window.__simState.currentStep);
     check("transport: STOP halts the sequencer", stepA === stepB, `step ${stepA} -> ${stepB}`);
 
-    // ---------- Rising Sun: R3/R4/R5 in the loaded data ----------
+    // ---------- Rising Sun: §3h sequential data in the load ----------
     await page.select("#lp-song", "house-of-the-rising-sun");
     await sleep(300);
     const rising = await page.evaluate(() => {
         const st = window.__simState;
         return {
+            totalSteps: st.totalSteps,
             snare: st.pattern[1].map((v, s) => v ? s : -1).filter(s => s >= 0),
-            b2: st.patternNotes[12][2], b3: st.patternNotes[12][3],
-            b10: st.patternNotes[12][10], b11: st.patternNotes[12][11],
+            root1: st.patternNotes[12][6], fifth1: st.patternNotes[12][9],
+            root5: st.patternNotes[12][30], fifth5: st.patternNotes[12][33],
+            fig13: st.patternNotes[8][13], fig14: st.patternNotes[8][14],
+            fig15: st.patternNotes[8][15], headE: st.patternNotes[8][30],
+            mel10: st.patternNotes[8][10],
         };
     });
-    check("rising: R5 snare restored at steps [4, 12]",
-        JSON.stringify(rising.snare) === "[4,12]", JSON.stringify(rising.snare));
-    check("rising: R3/R4 bass roots back on their steps",
-        JSON.stringify(rising.b2) === "[48]" && JSON.stringify(rising.b3) === "[43]" &&
-        JSON.stringify(rising.b10) === "[40]" && JSON.stringify(rising.b11) === "[47]",
+    check("rising §3h: the loaded pattern is the full 48-step cycle",
+        rising.totalSteps === 48, `totalSteps=${rising.totalSteps}`);
+    check("rising §3h: R5 snare restored, re-gridded to steps [12, 36]",
+        JSON.stringify(rising.snare) === "[12,36]", JSON.stringify(rising.snare));
+    check("rising §3h: bass roots on bar heads, fifths at WRITTEN pitch (no octave drop)",
+        JSON.stringify(rising.root1) === "[48]" && JSON.stringify(rising.fifth1) === "[55]" &&
+        JSON.stringify(rising.root5) === "[40]" && JSON.stringify(rising.fifth5) === "[47]",
+        JSON.stringify(rising));
+    check("rising §3h: figure strikes sequentially — D bar walks 66, 69, 74 (true top, no fifth substitution)",
+        JSON.stringify(rising.fig13) === "[66]" && JSON.stringify(rising.fig14) === "[69]" &&
+        JSON.stringify(rising.fig15) === "[74]",
+        JSON.stringify(rising));
+    check("rising §3h: produced E voicing at the bar head; melody peak E5 (76) unclamped",
+        JSON.stringify(rising.headE) === "[56,59,64]" &&
+        (rising.mel10 || []).includes(76),
         JSON.stringify(rising));
 
     // ---------- Moonlight: triplet gate + §3d sustains ----------
@@ -399,24 +416,28 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     // the flat 110 missed them by 20–67), and NO start state
     // carries velocities (§3f lands on references only).
     const refs3f = await page.evaluate(() => window.LOOPPROOF_REFERENCES);
+    // §3h: Rising's triads/figures are the PRODUCED voicings on the
+    // 48-step grid (E bars [56, 59, 64] / [56, 59, 64, 68, 64, 59],
+    // D figure top 74).
     const R_TRIADS = [[57, 60, 64], [60, 64, 67], [62, 66, 69], [57, 60, 65],
-                      [57, 60, 64], [59, 64, 68], [57, 60, 64], [59, 64, 68]];
+                      [57, 60, 64], [56, 59, 64], [57, 60, 64], [56, 59, 64]];
     const R_FIGS = [[57, 60, 64, 69, 64, 60], [60, 64, 67, 72, 67, 64],
-                    [62, 66, 69, 69, 69, 66], [57, 60, 65, 69, 65, 60],
-                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64],
-                    [57, 60, 64, 69, 64, 60], [59, 64, 68, 71, 68, 64]];
+                    [62, 66, 69, 74, 69, 66], [57, 60, 65, 69, 65, 60],
+                    [57, 60, 64, 69, 64, 60], [56, 59, 64, 68, 64, 59],
+                    [57, 60, 64, 69, 64, 60], [56, 59, 64, 68, 64, 59]];
     // Median-level layer classification. Canon/Für separate their
-    // track-8 layers by step parity; Rising by bar triad/figure
-    // membership (three of its melody additions share a pitch with
-    // the bar's figure and land in that bucket — neither median
-    // moves).
+    // track-8 layers by step parity; Rising (§3h) by position in
+    // the bar: bar-head triad membership = chords, the step's
+    // figure pitch = picking, anything else on track 8 = melody
+    // (four of its additions share a pitch with the figure at
+    // their step and land in that bucket — neither median moves).
     const classify3f = (slug, t, s, p) => {
         if (t < 3) return "drums";
         if (t === 12) return "bass";
         if (slug === "house-of-the-rising-sun") {
-            const bar = Math.floor(s / 2);
-            if (s % 2 === 0 && R_TRIADS[bar].includes(p)) return "chords";
-            if (R_FIGS[bar].includes(p)) return "arp";
+            const bar = Math.floor(s / 6);
+            if (s % 6 === 0 && R_TRIADS[bar].includes(p)) return "chords";
+            if (R_FIGS[bar][s % 6] === p) return "arp";
             return "melody";
         }
         if (t === 6) return "melody";
@@ -432,7 +453,8 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         const ref = refs3f[slug].reference;
         const layers = {};
         let ok = !!ref.patternVels;
-        for (let t = 0; t < 16 && ok; t++) for (let s = 0; s < 16; s++) {
+        const W = ref.pattern[0].length; // §3h: 48 for Rising, 16 else
+        for (let t = 0; t < 16 && ok; t++) for (let s = 0; s < W; s++) {
             const ns = ref.patternNotes[t][s];
             const vs = ref.patternVels && ref.patternVels[t][s];
             if (ns) {
@@ -456,6 +478,87 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("§3f: no start state carries patternVels (references only)",
         Object.keys(EXP3F).every(slug =>
             refs3f[slug].starts.every(st => !st.state.patternVels)));
+
+    // ---------- §3h: Rising Sun plays the sequential cycle ----------
+    // One full 48-step cycle of real playback: the strike stream
+    // (step, track, pitch, velocity, gate) must equal the
+    // reference cell for cell — one figure note per eighth, in
+    // order — and the cycle must take the produced 15.36 s.
+    const songGates8 = refs3f["house-of-the-rising-sun"].gates["8"];
+    await page.evaluate(() => {
+        window.__cycleLog = [];
+        const proto = window.AudioEngine.prototype;
+        if (!proto.__cycleWrapped) {
+            const prev = proto.schedulePitch;
+            proto.schedulePitch = function (pad, note, when, vel, opts) {
+                const st = window.__simState;
+                window.__cycleLog.push({ t: performance.now(), track: pad, note, vel,
+                    gateSec: opts ? opts.gateSec : null, step: st ? st.currentStep : -1 });
+                return prev.call(this, pad, note, when, vel, opts);
+            };
+            proto.__cycleWrapped = true;
+        }
+    });
+    await page.select("#lp-song", "house-of-the-rising-sun");
+    await sleep(300);
+    await page.evaluate(() => { window.__cycleLog.length = 0; window.__velLog.length = 0; });
+    await page.click("#btn-play-start");
+    await sleep(17500); // one full 15.36 s cycle + margin
+    await page.click("#btn-stop");
+    const cyc = await page.evaluate(() => {
+        const log = window.__cycleLog;
+        const heads = [];
+        // A cycle head is the FIRST strike of a step-0 group (the
+        // bar-head cell strikes its triad + melody together).
+        log.forEach((e, i) => {
+            if (e.step === 0 && e.track === 8 && (i === 0 || log[i - 1].step !== 0)) heads.push(i);
+        });
+        if (heads.length < 2) return { error: "heads=" + heads.length, n: log.length };
+        const slice = log.slice(heads[0], heads[1]);
+        return { slice, dur: log[heads[1]].t - log[heads[0]].t,
+                 drums: window.__velLog.length };
+    });
+    check("rising §3h: a full cycle of strikes captured", !cyc.error,
+        cyc.error || `strikes=${cyc.slice.length} drumHits=${cyc.drums}`);
+    if (!cyc.error) {
+        const refR = refs3f["house-of-the-rising-sun"].reference;
+        const sdR = stepDur(46.875); // 0.32 s
+        const byStep = {};
+        for (const e of cyc.slice) {
+            (byStep[e.step] = byStep[e.step] || []).push(e);
+        }
+        let streamOk = true, velOk = true, gateOk = true, detail = "";
+        for (let s = 0; s < 48; s++) {
+            for (const t of [8, 12]) {
+                const want = refR.patternNotes[t][s] || [];
+                const got = (byStep[s] || []).filter(e => e.track === t);
+                if (JSON.stringify(got.map(e => e.note).sort((a, b) => a - b)) !==
+                    JSON.stringify([...want].sort((a, b) => a - b))) {
+                    streamOk = false; detail = `step ${s} track ${t}`; break;
+                }
+                for (const e of got) {
+                    const vs = refR.patternVels[t][s];
+                    const idx = want.indexOf(e.note);
+                    if (idx < 0 || !near(e.vel, vs[idx] / 127, 0.01)) velOk = false;
+                    const expGate = t === 12
+                        ? (s % 2 === 0 ? 3.3 : 2.9)
+                        : ((refR && songGates8.steps[String(s)]) || songGates8.default);
+                    if (!near(e.gateSec, expGate * sdR, 0.02)) {
+                        gateOk = false; detail = `gate step ${s} track ${t}: ${e.gateSec}`;
+                    }
+                }
+            }
+            if (!streamOk) break;
+        }
+        check("rising §3h: played strike stream == reference, step for step (sequential figure)",
+            streamOk, detail);
+        check("rising §3h: every strike at its stored §3h velocity (no lead lift on the shared track)",
+            velOk);
+        check("rising §3h: gates follow the per-step map (melody steps 6.1, picking 1.3; bass parity 3.3/2.9)",
+            gateOk, detail);
+        check("rising §3h: played cycle duration ≈ the produced 15.36 s (±10%)",
+            near(cyc.dur, 15360, 1536), `dur=${Math.round(cyc.dur)} ms`);
+    }
 
     // ---------- CLEAR non-regression ----------
     await page.evaluate(() => { window.__gateLog.length = 0; });

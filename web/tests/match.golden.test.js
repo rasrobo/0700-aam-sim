@@ -69,6 +69,74 @@ for (const [slug, [names, total]] of Object.entries(expected)) {
         stages.every(s => typeof s.hint === "string" && s.hint.length > 10));
 }
 
+// ---------- §3h: Rising Sun's sequential figure, encoded ----------
+// The staircase above still derives Drums → Chords → Bass →
+// Picking → Melody, but the layers' CONTENT is the sequential
+// re-encode: the golden pins the figure itself, not just the
+// stage names — the old fold (each beat's three eighths struck
+// simultaneously on a 16-step grid) must fail here.
+{
+    const rs = REFS["house-of-the-rising-sun"];
+    const ref = rs.reference;
+    check("§3h rising: reference is the 48-step cycle at 46.875 BPM (320 ms eighths, 15.36 s cycle)",
+        ref.pattern[0].length === 48 && Math.abs(ref.bpm - 46.875) < 1e-9 &&
+        Math.abs(48 * (60000 / ref.bpm) / 4 - 15360) < 1,
+        `width=${ref.pattern[0].length} bpm=${ref.bpm}`);
+    const TRIADS = [[57, 60, 64], [60, 64, 67], [62, 66, 69], [57, 60, 65],
+                    [57, 60, 64], [56, 59, 64], [57, 60, 64], [56, 59, 64]];
+    const FIGS = [[57, 60, 64, 69, 64, 60], [60, 64, 67, 72, 67, 64],
+                  [62, 66, 69, 74, 69, 66], [57, 60, 65, 69, 65, 60],
+                  [57, 60, 64, 69, 64, 60], [56, 59, 64, 68, 64, 59],
+                  [57, 60, 64, 69, 64, 60], [56, 59, 64, 68, 64, 59]];
+    let figOk = true;
+    for (let i = 0; i < 8; i++) {
+        const head = [...(ref.patternNotes[8][6 * i] || [])];
+        if (!TRIADS[i].every(p => head.includes(p))) figOk = false;
+        for (let k = 1; k < 6; k++) {
+            const cell = ref.patternNotes[8][6 * i + k] || [];
+            const mel = { 4: 71, 10: 76, 16: 69, 22: 76, 46: 64 }[6 * i + k];
+            const want = mel != null && mel !== FIGS[i][k] ? [FIGS[i][k], mel].sort((a, b) => a - b) : [FIGS[i][k]];
+            if (JSON.stringify([...cell].sort((a, b) => a - b)) !== JSON.stringify(want)) figOk = false;
+        }
+    }
+    check("§3h rising: every bar's figure strikes sequentially (triad head, then one note per eighth)",
+        figOk);
+    check("§3h rising: dropped adaptations stay dropped — D5 (74) figure top, E5 (76) melody peaks, produced E voicing, fifths at written pitch",
+        JSON.stringify(ref.patternNotes[8][15]) === "[74]" &&
+        (ref.patternNotes[8][10] || []).includes(76) &&
+        (ref.patternNotes[8][22] || []).includes(76) &&
+        JSON.stringify(ref.patternNotes[8][30]) === "[56,59,64]" &&
+        JSON.stringify(ref.patternNotes[12][9]) === "[55]" &&
+        JSON.stringify(ref.patternNotes[12][15]) === "[57]");
+    const stages = M.deriveStages(rs);
+    const picking = stages.find(s => s.kind === "layer" && s.name === "Picking");
+    const melody = stages.find(s => s.kind === "layer" && s.name === "Melody");
+    check("§3h rising: Picking stage = the 40 sequential figure steps, each a single note",
+        !!picking && picking.newCells.length === 40 &&
+        picking.newCells.every(c => c.track === 8 && c.step % 6 !== 0 &&
+            c.notes && c.notes.length === 1),
+        `cells=${picking && picking.newCells.length}`);
+    check("§3h rising: Melody stage = phrase 3's 9 unique additions",
+        !!melody && melody.newCells.length === 9 &&
+        JSON.stringify(melody.newCells.map(c => c.step).sort((a, b) => a - b)) ===
+            "[0,4,6,10,12,18,22,24,36]",
+        `cells=${melody && melody.newCells.length}`);
+    // The fold itself must now FAIL the Picking stage: strike a
+    // bar's first-half figure as one simultaneity, as the old data
+    // taught, and the sequential cells are missing.
+    const learner = clone(picking.targetState);
+    for (const c of picking.newCells.filter(c => c.step >= 6 && c.step < 12)) {
+        learner.pattern[8][c.step] = false;
+        learner.patternNotes[8][c.step] = null;
+    }
+    learner.pattern[8][6] = true;
+    learner.patternNotes[8][6] = [60, 64, 67, 72];
+    const res = M.checkAttempt(learner, picking, M.deriveKeySet(rs));
+    check("§3h rising: the old simultaneous fold fails the Picking stage",
+        res.pass === false && res.missing.length === 5,
+        `missing=${res.missing.length}`);
+}
+
 // ---------- The match rule, on Für Elise's Bass stage ----------
 const fe = REFS["fur-elise"];
 const feStages = M.deriveStages(fe);

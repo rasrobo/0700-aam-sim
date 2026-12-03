@@ -122,11 +122,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!ses) return "";
         const stage = ses.stages[ses.idx];
         const mine = LP.snapshot();
+        // §3h: the strip spans the stage target's own width (48
+        // steps for Rising Sun's sequential re-encode).
+        const W = stage.targetState.pattern[0].length;
         let html = "";
         for (const t of stage.tracks) {
             const role = (ses.song.roles && ses.song.roles[String(t)]) || ("track " + (t + 1));
             html += `<div class="stg-strip-row"><span class="stg-strip-label">${role}</span><span class="stg-cells">`;
-            for (let s = 0; s < 16; s++) {
+            for (let s = 0; s < W; s++) {
                 html += `<span class="stg-cell ${classify(t, s, mine)}" title="step ${s + 1}">${s + 1}</span>`;
             }
             html += `</span></div>`;
@@ -180,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // stage's layer not yet added (layer) or fully emptied
         // (checkpoint — rebuild from memory).
         if (ses.stages[ses.idx].kind === "checkpoint") {
-            const empty = M.emptyState();
+            const empty = M.emptyState(M.widthOf(ses.song.reference));
             return { bpm: ses.song.reference.bpm, pattern: empty.pattern, patternNotes: empty.patternNotes };
         }
         return clone(ses.accumulated);
@@ -317,10 +320,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!ses) return;
         const step = S.currentStep;
         if (step !== ses.prevStep) ses.stepsInTry = (ses.stepsInTry || 0) + 1;
-        // A wrap only counts once a full 16 steps of THIS Try have
+        // A wrap only counts once a full cycle of THIS Try has
         // been seen — otherwise the stale playhead position from
         // before Try started reads as an instant "clean loop".
-        if (ses.phase === "try" && S.isPlaying && ses.prevStep > step && ses.stepsInTry >= 16) {
+        // (§3h: the cycle is the song's own width, 48 for Rising.)
+        if (ses.phase === "try" && S.isPlaying && ses.prevStep > step && ses.stepsInTry >= M.widthOf(ses.song.reference)) {
             const res = M.checkAttempt(LP.snapshot(), ses.stages[ses.idx], ses.keySet);
             if (res.pass) { completeStage(); return; }
             const errors = res.wrongPitch.length + res.offKeyExtras.length;
