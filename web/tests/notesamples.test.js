@@ -74,11 +74,13 @@ for (const [note, name] of Object.entries(MAN.noteSamples)) {
         call && call.name === "mel_c5" && call.extraRate === 1,
         JSON.stringify(call));
 }
-// (b) a note with no native sample keeps the keygroup shift (pad 10 root 64)
+// (b) a note with no native sample keeps the keygroup shift (pad 10 root 64).
+// §3i widened exact coverage to every LEARN-song pitch (67 among them),
+// so the fallback probe uses a note outside song material (79).
 {
-  const { call } = lastCall(engine(true), 10, 67);
-  check("note 67 on pad 10 -> mel_e4 shifted +3",
-        call && call.name === "mel_e4" && Math.abs(call.extraRate - R(3)) < 1e-12,
+  const { call } = lastCall(engine(true), 10, 79);
+  check("note 79 on pad 10 -> mel_e4 shifted +15",
+        call && call.name === "mel_e4" && Math.abs(call.extraRate - R(15)) < 1e-12,
         JSON.stringify(call));
 }
 // (c) no "noteSamples" in the manifest: the old behaviour, bit for bit
@@ -100,19 +102,22 @@ for (const [note, name] of Object.entries(MAN.noteSamples)) {
 // (e) existing behaviour: bass keygroup and a pad root note are unchanged
 {
   const e = engine(true);
-  let r = lastCall(e, 12, 36);
-  check("bass note 36 on pad 12 -> bass_fs1 shifted -6 (unchanged)",
-        r.call && r.call.name === "bass_fs1" && Math.abs(r.call.extraRate - R(-6)) < 1e-12,
+  // §3i: notes 36 and 43 now have native bass samples (bass_c1 /
+  // bass_g1 — asserted by section (a)'s manifest loop); the bass
+  // keygroup fallback is probed on uncovered notes instead.
+  let r = lastCall(e, 12, 38);
+  check("bass note 38 on pad 12 -> bass_fs1 shifted -4 (unchanged)",
+        r.call && r.call.name === "bass_fs1" && Math.abs(r.call.extraRate - R(-4)) < 1e-12,
         JSON.stringify(r.call));
-  r = lastCall(e, 12, 43);
-  check("bass note 43 on pad 12 -> bass_fs1 shifted +1 (unchanged)",
-        r.call && r.call.name === "bass_fs1" && Math.abs(r.call.extraRate - R(1)) < 1e-12,
+  r = lastCall(e, 12, 51);
+  check("bass note 51 on pad 12 -> bass_fs1 shifted +9 (unchanged)",
+        r.call && r.call.name === "bass_fs1" && Math.abs(r.call.extraRate - R(9)) < 1e-12,
         JSON.stringify(r.call));
   r = lastCall(e, 10, 64);
   check("note 64 on pad 10 -> mel_e4 at its root, rate 1 (unchanged)",
         r.call && r.call.name === "mel_e4" && r.call.extraRate === 1,
         JSON.stringify(r.call));
-  r = lastCall(e, 99, 67);
+  r = lastCall(e, 99, 79);
   check("unknown pad with no note match -> false",
         r.ok === false && !r.call,
         JSON.stringify(r));
