@@ -253,6 +253,25 @@ https://buymeacoffee.com/robodigitalis
   to its exact sample unshifted, falling back to the keygroup shift for
   every other note. Existing pads, roots and behaviour are unchanged —
   kits without a `noteSamples` section play exactly as before.
+- **One recorded voice at one velocity is gain, not dynamics (§3j).**
+  The e-piano kit above was a single soundfont voice rendered at one
+  fixed velocity, so a soft strike and a hard strike were the same tone
+  at different volumes. The pitched kit is now a real recorded piano
+  with four velocity layers per note: the Versilian Community Sample
+  Library's Kawai grand (CC0), rendered to the kit's one-shot
+  conventions by scripts/make_piano_layers.py. The manifest's
+  `noteLayers` map gives every pitch the LEARN songs strike four layer
+  files; a strike's stored velocity picks its layer on VCSL's own SFZ
+  splits (0-54 / 55-83 / 84-106 / 107-127), and the velocity still
+  applies as residual gain, so the songs' dynamics lanes are unchanged
+  — what changed is that dynamics now move the timbre too. The VCSL
+  set is sampled on a sparse grid; every song pitch sits within one
+  semitone of a recorded keycenter, so no song strike is ever bent
+  more than the census's 2-semitone bound (in the engine, layered
+  notes resolve unshifted at rate 1). Drums and the stab chord are
+  unchanged. Credit where it isn't due: CC0 asks for no attribution —
+  the piano samples are the Versilian Community Sample Library
+  (https://github.com/sgossner/VCSL), credited voluntarily.
 
 
 ---
