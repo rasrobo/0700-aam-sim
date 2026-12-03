@@ -128,7 +128,7 @@ class AudioEngine {
         // work in a bare checkout.
         if (this.samplesLoading) return this.samplesReady;
         if (this.samplesReady && !force) return this.samplesReady;
-        if (force) { this.samplesReady = false; this.samples = {}; this.samplePads = {}; this.noteSamples = {}; }
+        if (force) { this.samplesReady = false; this.samples = {}; this.samplePads = {}; this.noteSamples = {}; this.noteLayers = {}; this.layerBounds = null; }
         this.samplesLoading = true;
         try {
             this.ensureContext();
@@ -138,7 +138,14 @@ class AudioEngine {
             // name) load alongside the pad samples; schedulePitch prefers
             // them over a keygroup rate-shift when a note has one.
             const noteSamples = man.noteSamples || {};
-            const names = [...new Set([...Object.values(pads), ...Object.values(noteSamples)])];
+            // Velocity layers (§3j; manifest "noteLayers": MIDI note ->
+            // [sample names soft->loud], "layerBounds": the hivel of each
+            // layer) load alongside; schedulePitch picks the layer a
+            // strike's velocity falls in, so dynamics change the timbre,
+            // not just the gain.
+            const noteLayers = man.noteLayers || {};
+            const layerNames = Object.values(noteLayers).flat();
+            const names = [...new Set([...Object.values(pads), ...Object.values(noteSamples), ...layerNames])];
             const loaded = await Promise.all(names.map(async (n) => {
                 const r = await fetch(base + n + ".wav");
                 const ab = await r.arrayBuffer();
@@ -149,6 +156,8 @@ class AudioEngine {
             this.sampleMix = man.mix || {};
             this.sampleNotes = man.notes || {};
             this.noteSamples = noteSamples;
+            this.noteLayers = noteLayers;
+            this.layerBounds = Array.isArray(man.layerBounds) ? man.layerBounds : null;
             this.samplesReady = true;
             console.log("[sampler] loaded", names.length, "samples");
         } catch (e) {
@@ -241,12 +250,37 @@ class AudioEngine {
     // kit ships a sample rendered at exactly this note (manifest "noteSamples"), that
     // sample plays unshifted — a rate shift of +6..+13 semitones warps the voice, so a
     // native-pitch sample always wins over the pad's keygroup shift. Kits without a
-    // "noteSamples" section behave exactly as before.
-    // opts: {gateSec} — the sequencer passes the current layer's gate; the voice
+    // "noteSamples" section behave exactly as before. A note with velocity
+    // layers (manifest "noteLayers", §3j) wins over both: the strike's
+    // velocity selects the recorded layer, played unshifted.
+    // opts: {gateSec, vel} — the sequencer passes the current layer's gate; the voice
     // is then also choked by (and chokes) a re-strike of the same pitch on the
-    // same track. No opts = the historical ungated one-shot.
+    // same track. No opts = the historical ungated one-shot. vel is the
+    // strike's raw MIDI velocity (0-127) before any lead lift; layer
+    // selection uses it when present and otherwise derives the velocity
+    // from velNorm.
     schedulePitch(padIndex, midiNote, when, velNorm, opts) {
         const o = opts ? { gateSec: opts.gateSec, chokeKey: "p" + padIndex + ":" + midiNote } : null;
+        // Velocity layers (§3j): a note with recorded layers plays the
+        // layer its velocity falls in — the strike's dynamics pick a
+        // different recorded timbre, with velNorm still applied as the
+        // residual gain exactly as before. A layer whose buffer failed
+        // to load falls through to the exact-note/keygroup resolution
+        // below instead of going silent. Kits without "noteLayers"
+        // behave exactly as before.
+        const layers = (this.noteLayers || {})[midiNote];
+        if (layers && layers.length) {
+            const vel = (opts && typeof opts.vel === "number")
+                ? opts.vel
+                : Math.round(Math.max(0, Math.min(1, velNorm)) * 127);
+            const bounds = this.layerBounds || [54, 83, 106, 127];
+            let idx = bounds.findIndex((h) => vel <= h);
+            if (idx < 0 || idx >= layers.length) idx = layers.length - 1;
+            const layered = layers[idx];
+            if (layered && this.samples && this.samples[layered]) {
+                return !!this._sampleVoice(layered, velNorm, when, 1, o);
+            }
+        }
         const exact = (this.noteSamples || {})[midiNote];
         if (exact && this.samples && this.samples[exact]) {
             return !!this._sampleVoice(exact, velNorm, when, 1, o);

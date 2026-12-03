@@ -1102,7 +1102,10 @@ document.addEventListener("DOMContentLoaded", () => {
                             const cellVels = state.patternVels ? state.patternVels[track][step] : null;
                             notes.forEach((n, i) => {
                                 const v = (cellVels && typeof cellVels[i] === "number") ? cellVels[i] : 110;
-                                audio.schedulePitch(track, n, null, (v / 127.0) * leadF, { gateSec });
+                                // §3j: pass the raw velocity so the engine
+                                // can pick the strike's velocity layer by
+                                // the stored dynamics, not the lifted gain.
+                                audio.schedulePitch(track, n, null, (v / 127.0) * leadF, { gateSec, vel: v });
                             });
                             const padEl = padElements[track];
                             if (padEl) {
