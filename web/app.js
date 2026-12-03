@@ -1823,50 +1823,238 @@ document.addEventListener("DOMContentLoaded", () => {
         sCtx.stroke();
     }
 
-    // --- Keyboard Shortcut Bindings ---
-    const keyToPad = {
-        "z": 0, "x": 1, "c": 2, "v": 3,
-        "a": 4, "s": 5, "d": 6, "f": 7,
-        "q": 8, "w": 9, "e": 10, "r": 11,
-        "1": 12, "2": 13, "3": 14, "4": 15
+    // --- The keyboard map: ONE source of truth ---
+    // PAD_ROWS and KEY_ACTIONS define the computer-keyboard map once:
+    // the keydown handler dispatches from them, the key-map modal is
+    // GENERATED from them, the pads' hint letters are synced from
+    // them, and the demo keyboard strip is built from them — the
+    // documentation cannot drift from the behaviour again. (It had:
+    // the old hand-written modal promised Shift+R record and A–D
+    // bank keys the handler could never reach — the pad branch ate
+    // the letters first — and called the jog arrows "D-Pad
+    // navigation".)
+    //
+    // Layout rules: the pads stay positional — the keyboard mirrors
+    // the 4x4 grid, bottom row first. Plain letters are always pads,
+    // so transport lives on Shift+letter (Shift+R Record, Shift+O
+    // Overdub, Shift+S Stop). Banks cycle with , and . — prev/next
+    // covers all eight banks A–H on two collision-free keys (F-keys
+    // rejected: browsers and OSes eat them). Space stays Play/Stop.
+    const PAD_ROWS = [
+        ["1", "2", "3", "4"],   // pads 13–16 (top row of the grid)
+        ["q", "w", "e", "r"],   // pads 9–12
+        ["a", "s", "d", "f"],   // pads 5–8
+        ["z", "x", "c", "v"],   // pads 1–4 (bottom row)
+    ];
+    const keyToPad = {};
+    PAD_ROWS.forEach((row, ri) => row.forEach((k, ci) => {
+        keyToPad[k] = (3 - ri) * 4 + ci;
+    }));
+    const padToKey = {};
+    for (const [k, p] of Object.entries(keyToPad)) padToKey[p] = k;
+
+    // The pads' printed hint letters come from the same table.
+    padElements.forEach((el) => {
+        const idx = parseInt(el.dataset.pad, 10) - 1;
+        const hint = el.querySelector(".pad-hotkey");
+        if (hint && padToKey[idx]) hint.textContent = padToKey[idx].toUpperCase();
+        if (padToKey[idx]) el.dataset.key = padToKey[idx];
+    });
+
+    const KEY_ACTIONS = [
+        { keys: "SPACE", label: "Play / Stop", pd: true,
+          match: (e) => e.code === "Space",
+          run: () => setTransportState(!state.isPlaying) },
+        { keys: "SHIFT + R", label: "Record — arm/disarm recording",
+          match: (e) => e.shiftKey && e.key.toLowerCase() === "r",
+          run: () => btnRec.click() },
+        { keys: "SHIFT + O", label: "Overdub — layer strikes into the playing loop",
+          match: (e) => e.shiftKey && e.key.toLowerCase() === "o",
+          run: () => btnOverdub.click() },
+        { keys: "SHIFT + S", label: "Stop",
+          match: (e) => e.shiftKey && e.key.toLowerCase() === "s",
+          run: () => btnStop.click() },
+        { keys: ",", label: "Bank — previous (A–H)",
+          match: (e) => e.key === ",",
+          run: () => selectBank((state.currentBank + 7) % 8) },
+        { keys: ".", label: "Bank — next (A–H)",
+          match: (e) => e.key === ".",
+          run: () => selectBank((state.currentBank + 1) % 8) },
+        { keys: "[ ]", label: "Jog wheel — turn", pd: true,
+          match: (e) => e.key === "[" || e.key === "]",
+          run: (e) => rotateJogWheel(e.key === "[" ? -15 : 15) },
+        { keys: "↑ ↓ ← →", label: "Jog wheel — turn (the arrow keys)", pd: true,
+          match: (e) => e.key.startsWith("Arrow"),
+          run: (e) => rotateJogWheel(
+              (e.key === "ArrowDown" || e.key === "ArrowLeft") ? -15 : 15) },
+        { keys: "ENTER", label: "Jog wheel — push (select)",
+          match: (e) => e.key === "Enter",
+          run: () => jogCenterBtn.click() },
+        { keys: "− / +", label: "DEC / INC buttons", pd: true,
+          match: (e) => ["-", "_", "+", "="].includes(e.key),
+          run: (e) => document.getElementById(
+              (e.key === "-" || e.key === "_") ? "btn-minus" : "btn-plus").click() },
+        { keys: "BACKSPACE", label: "BACK button", pd: true,
+          match: (e) => e.key === "Backspace",
+          run: () => document.getElementById("btn-back").click() },
+        { keys: "T", label: "Touch strip — tap",
+          match: (e) => !e.shiftKey && e.key.toLowerCase() === "t",
+          run: () => setTouchStrip(Math.random()) },
+    ];
+    // Exposed for the key-map tests: the modal's rows must equal this.
+    window.__aamKeys = {
+        padRows: PAD_ROWS, keyToPad,
+        actions: KEY_ACTIONS.map(({ keys, label }) => ({ keys, label })),
     };
 
     window.addEventListener("keydown", (e) => {
         // Ignore if user is inside an input field
         if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
+        const action = KEY_ACTIONS.find((a) => a.match(e));
         const key = e.key.toLowerCase();
+        const pad = (!e.shiftKey && keyToPad[key] !== undefined)
+            ? keyToPad[key] : undefined;
 
-        // 16 Pads
-        if (keyToPad[key] !== undefined) {
-            triggerPadStrike(keyToPad[key], 120, true);
-            return;
+        // Demo handoff: while the demo drives, any mapped key hands
+        // control to the player — the demo stops, then the key does
+        // its own job below as if the demo had never been running.
+        if ((action || pad !== undefined) && window.__aamDemo &&
+                window.__aamDemo.active()) {
+            window.__aamDemo.takeover();
         }
 
-        // Space = Play / Stop
-        if (e.code === "Space") {
-            e.preventDefault();
-            setTransportState(!state.isPlaying);
+        if (action) {
+            if (action.pd) e.preventDefault();
+            action.run(e);
             return;
         }
-
-        // Banks (Capital letters)
-        if (e.key === "A") selectBank(0);
-        else if (e.key === "B") selectBank(1);
-        else if (e.key === "C") selectBank(2);
-        else if (e.key === "D") selectBank(3);
-
-        // Jog Wheel: [ / Left / Down = CCW, ] / Right / Up = CW, Enter = Click
-        if (e.key === "[" || e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); rotateJogWheel(-15); }
-        else if (e.key === "]" || e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); rotateJogWheel(15); }
-        else if (e.key === "Enter") jogCenterBtn.click();
-        else if (e.key === "-" || e.key === "_") { e.preventDefault(); document.getElementById("btn-minus").click(); }
-        else if (e.key === "+" || e.key === "=") { e.preventDefault(); document.getElementById("btn-plus").click(); }
-        else if (e.key === "Backspace") { e.preventDefault(); document.getElementById("btn-back").click(); }
-
-        // Touch Strip: T
-        if (key === "t") setTouchStrip(Math.random());
+        if (pad !== undefined) {
+            triggerPadStrike(pad, 120, true);
+        }
     });
+
+    // The key-map modal is generated from the tables above.
+    const keymapCols = document.getElementById("keymap-cols");
+    if (keymapCols) {
+        const col = (title) => {
+            const d = document.createElement("div");
+            const h = document.createElement("h4");
+            h.textContent = title;
+            d.appendChild(h);
+            keymapCols.appendChild(d);
+            return d;
+        };
+        const row = (parent, keys, text) => {
+            const p = document.createElement("p");
+            const c = document.createElement("code");
+            c.textContent = keys;
+            p.appendChild(c);
+            p.appendChild(document.createTextNode(" — " + text));
+            parent.appendChild(p);
+        };
+        const padsCol = col("4x4 Pads — the keyboard mirrors the grid");
+        for (const r of PAD_ROWS) {
+            const idxs = r.map((k) => keyToPad[k]);
+            const names = idxs.map((i) =>
+                audio.instruments[i] ? audio.instruments[i].name : `Pad ${i + 1}`);
+            row(padsCol, r.join(" ").toUpperCase(),
+                `Pads ${idxs[0] + 1}–${idxs[3] + 1}: ${names.join(", ")}`);
+        }
+        const actCol = col("Transport, Banks & the Wheel");
+        for (const a of KEY_ACTIONS) row(actCol, a.keys, a.label);
+    }
+
+    // --- Demo mode: the Saints loop teaches the key map ---
+    // The demo song is "When the Saints Go Marching In" — the old
+    // boot default, removed in §3k so the machine boots empty; it
+    // lives on as an on-demand demo. WATCH THE DEMO (in the key-map
+    // modal) loads it and plays it while the keyboard strip under
+    // the top bar lights the computer key for each pad as it sounds.
+    // Pressing any mapped key takes over (see the handler above);
+    // stopping the transport or loading something else ends the
+    // strip on its own. Demo construction is the §3k-removed boot
+    // block, verbatim (anti-warp voicing of 2026-11-24 included).
+    const demoSaintsState = () => {
+        const pattern = Array.from({ length: 16 }, () => new Array(16).fill(false));
+        const patternNotes = Array.from({ length: 16 }, () => new Array(16).fill(null));
+        const put = (t, s, n) => {
+            pattern[t][s] = true;
+            if (n != null) patternNotes[t][s] = [n];
+        };
+        [0, 8].forEach((s) => put(0, s));                        // kick
+        [4, 12].forEach((s) => put(1, s));                       // snare
+        [0, 2, 4, 6, 8, 10, 12, 14].forEach((s) => put(2, s));  // hats
+        put(12, 0, 43); put(12, 8, 43);                          // bass G2
+        put(14, 12, 50);                                         // bass D3
+        [[0, 67], [4, 71], [8, 72], [12, 74]].forEach(([s, n]) => put(6, s, n)); // melody
+        return { bpm: 120, pattern, patternNotes, patternVels: blankPatternVels(16) };
+    };
+    let demoMode = false;
+    let demoEnc = null;
+    const kbStrip = document.getElementById("kb-strip");
+    const kbCaps = {};
+    const kbRows = document.getElementById("kb-rows");
+    if (kbRows) {
+        for (const r of PAD_ROWS) {
+            const rowEl = document.createElement("div");
+            rowEl.className = "kb-row";
+            for (const k of r) {
+                const cap = document.createElement("span");
+                cap.className = "kb-key";
+                cap.textContent = k.toUpperCase();
+                cap.dataset.pad = keyToPad[k];
+                kbCaps[keyToPad[k]] = cap;
+                rowEl.appendChild(cap);
+            }
+            kbRows.appendChild(rowEl);
+        }
+    }
+    const endDemoStrip = () => {
+        demoMode = false;
+        if (kbStrip) kbStrip.classList.add("hidden");
+        for (const cap of Object.values(kbCaps)) cap.classList.remove("lit");
+    };
+    window.__aamDemo = {
+        active: () => demoMode,
+        takeover: () => {
+            if (!demoMode) return;
+            endDemoStrip();
+            btnStop.click();
+        },
+    };
+    const startDemo = () => {
+        const snap = demoSaintsState();
+        demoEnc = lpEncode(snap);
+        lpApply(snap);
+        demoMode = true;
+        if (kbStrip) kbStrip.classList.remove("hidden");
+        setTransportState(true);
+    };
+    const watchBtn = document.getElementById("btn-watch-demo");
+    if (watchBtn) {
+        watchBtn.addEventListener("click", () => {
+            keyMapModal.classList.add("hidden");
+            startDemo();
+        });
+    }
+    const stripStop = document.getElementById("kb-strip-stop");
+    if (stripStop) {
+        stripStop.addEventListener("click", () => window.__aamDemo.takeover());
+    }
+    // Strip driver: light each key while its pad flashes, and end
+    // the strip when the demo stops being what's playing.
+    const kbLoop = () => {
+        if (demoMode) {
+            padElements.forEach((padEl, i) => {
+                const cap = kbCaps[i];
+                if (cap) cap.classList.toggle("lit", padEl.classList.contains("hit"));
+            });
+            if (!state.isPlaying || lpEncode(state) !== demoEnc) endDemoStrip();
+        }
+        requestAnimationFrame(kbLoop);
+    };
+    requestAnimationFrame(kbLoop);
 
     // --- Key Map Modal & Fullscreen ---
     const keyMapModal = document.getElementById("modal-keymap");
@@ -2556,6 +2744,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!lpRefs || !lpStarts || !lpSongSel) return;
         const song = lpRefs[lpSongSel.value];
         lpStarts.innerHTML = "";
+        if (!song) return; // Custom loop: no tutorial starts to offer
         const mk = (label, snap, isGoal) => {
             const a = document.createElement("a");
             a.href = "#s=" + lpEncodeLink(snap);
@@ -2588,6 +2777,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!lpRefs || !lpSongSel || !lpResult) return null;
         const slug = lpSongSel.value;
         const song = lpRefs[slug];
+        if (!song) {
+            lpResult.innerHTML = "";
+            const verdict = document.createElement("div");
+            verdict.className = "lp-verdict";
+            verdict.textContent = "Custom loop — no tutorial reference to check against. Pick a song above to load one.";
+            lpResult.appendChild(verdict);
+            return null;
+        }
         const mine = lpSnapshot();
         const res = lpDiff(mine, song.reference);
         lpResult.innerHTML = "";
@@ -2662,6 +2859,13 @@ document.addEventListener("DOMContentLoaded", () => {
             opt.textContent = song.title;
             lpSongSel.appendChild(opt);
         }
+        // The neutral entry: song identification (below) displays it
+        // whenever the machine holds a loop that is no tutorial state.
+        // Picking it loads nothing — it is a display, not a song.
+        const lpCustomOpt = document.createElement("option");
+        lpCustomOpt.value = "__custom";
+        lpCustomOpt.textContent = "Custom loop";
+        lpSongSel.appendChild(lpCustomOpt);
         // Picking a song LOADS it: the finished loop goes into the
         // machine (state.pattern via lpApply), so pressing PLAY plays
         // that song. replaceState keeps the shareable #s= link in step
@@ -2707,9 +2911,93 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         lpSongSel.addEventListener("change", () => { lpRenderStarts(); lpLoadSong(); });
         lpRenderStarts();
+
+        // ============================================================
+        // Song identification — the panel names the song that is
+        // ACTUALLY in the machine (Stephan, 2026-12-03: "the song in
+        // play memory is what the selector should be on — a couple
+        // times i looked down: what song is this?"). The displayed
+        // song is DERIVED from the live state, never remembered from
+        // the last UI action: every load path (#s= links, Start
+        // links, Stages applies, player-slot restores, Undo) and
+        // every edit (strikes, grid edits, CLEAR, RANDOM) funnels
+        // into the same state, and a watcher re-identifies whenever
+        // the state's identity encoding changes.
+        //
+        //   exact finished loop  -> the song, "the finished loop"
+        //   exact start state    -> the song, "as at <its label>"
+        //   same family, edited  -> the song, "(edited)"
+        //   nothing / empty      -> the neutral Custom loop entry
+        //
+        // Identity is lpEncode's: bpm (0.1 rounding) + cells with
+        // their notes — the same equality the guard and the share
+        // links use. Empty start states ("Step 1 — an empty loop")
+        // name no song: an empty machine is a Custom loop.
+        // ============================================================
+        const lpNow = document.getElementById("lp-now");
+        // Identification reuses the panel's own machinery:
+        // lpIdentifySongState for the exact states (finished loop /
+        // start state — its iteration order already names the song a
+        // shared state completes), lpFuzzyMatch for the family case
+        // (the §3i rule: >= 90% non-empty-cell agreement, |Δbpm| <= 1
+        // — the same closeness that restores a link-loaded state's
+        // velocities and layer context).
+        let lpShownSlug = null;
+        const lpSyncDisplay = () => {
+            let id = { kind: "custom" };
+            if (lpHasHits(state)) {
+                const m = lpIdentifySongState(state);
+                if (m && m.state === lpRefs[m.slug].reference) {
+                    id = { kind: "finished", slug: m.slug };
+                } else if (m) {
+                    const st = lpRefs[m.slug].starts.find((s) => s.state === m.state);
+                    id = { kind: "start", slug: m.slug, label: st ? st.label : null };
+                } else {
+                    const f = lpFuzzyMatch(state);
+                    if (f) id = { kind: "edited", slug: f.slug };
+                }
+            }
+            const slug = id.kind === "custom" ? "__custom" : id.slug;
+            if (lpSongSel.value !== slug) lpSongSel.value = slug;
+            if (slug !== lpShownSlug) {
+                lpShownSlug = slug;
+                lpRenderStarts();
+            }
+            if (lpNow) {
+                let txt;
+                if (id.kind === "custom") {
+                    txt = "Now in the machine: Custom loop — not one of the LEARN songs. Pick a song above to load one.";
+                } else if (id.kind === "finished") {
+                    txt = `Now in the machine: ${lpRefs[id.slug].title} — the finished loop.`;
+                } else if (id.kind === "start") {
+                    txt = `Now in the machine: ${lpRefs[id.slug].title} — as at ${(id.label || "a tutorial start state").replace(" — ", ", ")}.`;
+                } else {
+                    txt = `Now in the machine: ${lpRefs[id.slug].title} (edited) — it began as this song, but no longer matches a tutorial state.`;
+                }
+                if (lpNow.textContent !== txt) lpNow.textContent = txt;
+            }
+        };
+        lpSyncDisplay();
+        // Watch the state itself (throttled to ~10 Hz): any path
+        // that changes the pattern re-identifies on the next tick.
+        let lpWatchTick = 0;
+        let lpLastEnc = lpEncode(state);
+        const lpWatch = () => {
+            if (++lpWatchTick % 6 === 0) {
+                try {
+                    const enc = lpEncode(state);
+                    if (enc !== lpLastEnc) {
+                        lpLastEnc = enc;
+                        lpSyncDisplay();
+                    }
+                } catch (e) { /* state mid-apply; next tick catches it */ }
+            }
+            requestAnimationFrame(lpWatch);
+        };
+        requestAnimationFrame(lpWatch);
         document.getElementById("lp-check").addEventListener("click", lpRunCheck);
         document.getElementById("lp-export").addEventListener("click", () => {
-            const slug = lpSongSel.value;
+            const slug = lpSongSel.value === "__custom" ? "custom" : lpSongSel.value;
             const data = { format: "loopproof-state", version: 1, song: slug,
                 exportedFrom: "0700-AAM simulator (LoopProof learner panel)",
                 ...lpSnapshot() };

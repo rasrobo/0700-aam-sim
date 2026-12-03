@@ -11,6 +11,18 @@
 
     var RELEASE_NOTES = [
         {
+            version: "1.2.0",
+            date: "2026-12-03",
+            notes: [
+                "Keyboard map rebuilt — every shortcut in the map actually " +
+                "works, and the demo song now lights up the keys as it " +
+                "plays, so you learn the map by watching.",
+                "The LEARN panel now always names the song that's actually " +
+                "in the machine — load a shared link and it tells you what " +
+                "you're hearing."
+            ]
+        },
+        {
             version: "1.1.0",
             date: "2026-12-03",
             notes: [

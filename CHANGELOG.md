@@ -11,6 +11,27 @@ The same notes appear in the simulator's built-in RELEASE NOTES panel
 Every version bump updates all three in the same commit — see
 [RELEASING.md](RELEASING.md) for the standing flow.
 
+## [1.2.0] - 2026-12-03
+
+### Added
+
+- Keyboard map rebuilt — every shortcut in the map actually works, and
+  the demo song now lights up the keys as it plays, so you learn the
+  map by watching. The map is now defined once, in one table the
+  handler dispatches from; the key-map modal, the pads' hint letters
+  and the demo's keyboard strip are all generated from that table.
+  Transport sits on Shift+letter (Record/Overdub/Stop), banks cycle
+  with , and ., and the Saints demo — the old boot song, gone from
+  boot since the machine started booting empty — returns as an
+  on-demand demo in the key-map modal: it plays itself on a keyboard
+  strip under the top bar, and any key press hands control back.
+- The LEARN panel now always names the song that's actually in the
+  machine — load a shared link and it tells you what you're hearing.
+  The displayed song is derived from the live pattern and tempo after
+  every load and edit: a finished loop and each tutorial start state
+  are named exactly, a song edited away from its tutorial states is
+  marked "(edited)", and anything else reads as a Custom loop.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
