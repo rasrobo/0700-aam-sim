@@ -1,5 +1,5 @@
 {
-  "about": "Synthesised sample set bundled with the simulator. No recorded material.",
+  "about": "Sample set bundled with the simulator. Pitched kit (\u00a73j): Kawai grand piano recorded by the Versilian Community Sample Library (VCSL), four velocity layers per note, rendered to the kit's one-shot conventions by scripts/make_piano_layers.py. Drums and the stab chord remain synthesised.",
   "pads": {
     "0": "kick",
     "1": "snare",
@@ -233,6 +233,863 @@
     "mel_gs4": {
       "gain": 0.42,
       "pan": 0.0
+    },
+    "bass_c1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_ds1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_ds1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_ds1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_ds1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_ds1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_f1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_f1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_f1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_f1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_f1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_fs1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_fs1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_fs1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_fs1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_g1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_g1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_g1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_g1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_gs1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_gs1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_gs1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_gs1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_a1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_a1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_a1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_a1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_as1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_as1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_as1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_as1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_b1_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_b1_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_b1_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_b1_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c2_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c2_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c2_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_c2_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs2_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs2_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs2_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_cs2_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_d2_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_d2_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_d2_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_d2_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e2_v1": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e2_v2": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e2_v3": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "bass_e2_v4": {
+      "gain": 0.5,
+      "pan": 0.0
+    },
+    "mel_fs3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_as3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_as3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_as3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_as3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b3_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b3_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b3_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b3_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_f4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_f4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_f4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_f4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_g4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_gs4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_a4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b4_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b4_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b4_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_b4_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_c5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_cs5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_d5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_ds5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_e5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs5_v1": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs5_v2": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs5_v3": {
+      "gain": 0.42,
+      "pan": 0.0
+    },
+    "mel_fs5_v4": {
+      "gain": 0.42,
+      "pan": 0.0
     }
-  }
+  },
+  "noteLayers": {
+    "36": [
+      "bass_c1_v1",
+      "bass_c1_v2",
+      "bass_c1_v3",
+      "bass_c1_v4"
+    ],
+    "37": [
+      "bass_cs1_v1",
+      "bass_cs1_v2",
+      "bass_cs1_v3",
+      "bass_cs1_v4"
+    ],
+    "38": [
+      "bass_ds1_v1",
+      "bass_ds1_v2",
+      "bass_ds1_v3",
+      "bass_ds1_v4"
+    ],
+    "40": [
+      "bass_e1_v1",
+      "bass_e1_v2",
+      "bass_e1_v3",
+      "bass_e1_v4"
+    ],
+    "41": [
+      "bass_f1_v1",
+      "bass_f1_v2",
+      "bass_f1_v3",
+      "bass_f1_v4"
+    ],
+    "42": [
+      "bass_fs1_v1",
+      "bass_fs1_v2",
+      "bass_fs1_v3",
+      "bass_fs1_v4"
+    ],
+    "43": [
+      "bass_g1_v1",
+      "bass_g1_v2",
+      "bass_g1_v3",
+      "bass_g1_v4"
+    ],
+    "44": [
+      "bass_gs1_v1",
+      "bass_gs1_v2",
+      "bass_gs1_v3",
+      "bass_gs1_v4"
+    ],
+    "45": [
+      "bass_a1_v1",
+      "bass_a1_v2",
+      "bass_a1_v3",
+      "bass_a1_v4"
+    ],
+    "46": [
+      "bass_as1_v1",
+      "bass_as1_v2",
+      "bass_as1_v3",
+      "bass_as1_v4"
+    ],
+    "47": [
+      "bass_b1_v1",
+      "bass_b1_v2",
+      "bass_b1_v3",
+      "bass_b1_v4"
+    ],
+    "48": [
+      "bass_c2_v1",
+      "bass_c2_v2",
+      "bass_c2_v3",
+      "bass_c2_v4"
+    ],
+    "49": [
+      "bass_cs2_v1",
+      "bass_cs2_v2",
+      "bass_cs2_v3",
+      "bass_cs2_v4"
+    ],
+    "50": [
+      "bass_d2_v1",
+      "bass_d2_v2",
+      "bass_d2_v3",
+      "bass_d2_v4"
+    ],
+    "52": [
+      "bass_e2_v1",
+      "bass_e2_v2",
+      "bass_e2_v3",
+      "bass_e2_v4"
+    ],
+    "54": [
+      "mel_fs3_v1",
+      "mel_fs3_v2",
+      "mel_fs3_v3",
+      "mel_fs3_v4"
+    ],
+    "55": [
+      "mel_g3_v1",
+      "mel_g3_v2",
+      "mel_g3_v3",
+      "mel_g3_v4"
+    ],
+    "56": [
+      "mel_gs3_v1",
+      "mel_gs3_v2",
+      "mel_gs3_v3",
+      "mel_gs3_v4"
+    ],
+    "57": [
+      "mel_a3_v1",
+      "mel_a3_v2",
+      "mel_a3_v3",
+      "mel_a3_v4"
+    ],
+    "58": [
+      "mel_as3_v1",
+      "mel_as3_v2",
+      "mel_as3_v3",
+      "mel_as3_v4"
+    ],
+    "59": [
+      "mel_b3_v1",
+      "mel_b3_v2",
+      "mel_b3_v3",
+      "mel_b3_v4"
+    ],
+    "60": [
+      "mel_c4_v1",
+      "mel_c4_v2",
+      "mel_c4_v3",
+      "mel_c4_v4"
+    ],
+    "61": [
+      "mel_cs4_v1",
+      "mel_cs4_v2",
+      "mel_cs4_v3",
+      "mel_cs4_v4"
+    ],
+    "62": [
+      "mel_d4_v1",
+      "mel_d4_v2",
+      "mel_d4_v3",
+      "mel_d4_v4"
+    ],
+    "63": [
+      "mel_ds4_v1",
+      "mel_ds4_v2",
+      "mel_ds4_v3",
+      "mel_ds4_v4"
+    ],
+    "64": [
+      "mel_e4_v1",
+      "mel_e4_v2",
+      "mel_e4_v3",
+      "mel_e4_v4"
+    ],
+    "65": [
+      "mel_f4_v1",
+      "mel_f4_v2",
+      "mel_f4_v3",
+      "mel_f4_v4"
+    ],
+    "66": [
+      "mel_fs4_v1",
+      "mel_fs4_v2",
+      "mel_fs4_v3",
+      "mel_fs4_v4"
+    ],
+    "67": [
+      "mel_g4_v1",
+      "mel_g4_v2",
+      "mel_g4_v3",
+      "mel_g4_v4"
+    ],
+    "68": [
+      "mel_gs4_v1",
+      "mel_gs4_v2",
+      "mel_gs4_v3",
+      "mel_gs4_v4"
+    ],
+    "69": [
+      "mel_a4_v1",
+      "mel_a4_v2",
+      "mel_a4_v3",
+      "mel_a4_v4"
+    ],
+    "71": [
+      "mel_b4_v1",
+      "mel_b4_v2",
+      "mel_b4_v3",
+      "mel_b4_v4"
+    ],
+    "72": [
+      "mel_c5_v1",
+      "mel_c5_v2",
+      "mel_c5_v3",
+      "mel_c5_v4"
+    ],
+    "73": [
+      "mel_cs5_v1",
+      "mel_cs5_v2",
+      "mel_cs5_v3",
+      "mel_cs5_v4"
+    ],
+    "74": [
+      "mel_d5_v1",
+      "mel_d5_v2",
+      "mel_d5_v3",
+      "mel_d5_v4"
+    ],
+    "75": [
+      "mel_ds5_v1",
+      "mel_ds5_v2",
+      "mel_ds5_v3",
+      "mel_ds5_v4"
+    ],
+    "76": [
+      "mel_e5_v1",
+      "mel_e5_v2",
+      "mel_e5_v3",
+      "mel_e5_v4"
+    ],
+    "78": [
+      "mel_fs5_v1",
+      "mel_fs5_v2",
+      "mel_fs5_v3",
+      "mel_fs5_v4"
+    ]
+  },
+  "layerBounds": [
+    54,
+    83,
+    106,
+    127
+  ],
+  "credits": "Grand piano samples: Versilian Community Sample Library (VCSL), 'Grand Piano, Kawai' \u2014 CC0 1.0 Universal (public domain); credited voluntarily. https://github.com/sgossner/VCSL"
 }
