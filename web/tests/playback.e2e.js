@@ -12,6 +12,9 @@
  *   - §3f: a Moonlight state loaded via its own #s= share link (the
  *     compact format carries no velocities) still strikes at the
  *     reference's stored velocities; a non-song link gains none.
+ *   - §3i: the restore is fuzzy — a near-match link (>= 90% cell
+ *     agreement) restores the matched cells' velocities and the
+ *     song's layer context; only a state below the floor gains none.
  *   - §3h: Rising Sun's sequential re-encode — the loaded data is
  *     the 48-step cycle, and one full played cycle's strike stream
  *     equals the reference step for step at the produced duration.
@@ -394,8 +397,13 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         logL.length > 100 && velViolL.length === 0,
         `strikes=${logL.length} violations=${velViolL.slice(0, 5)}`);
     await page.click("#btn-stop");
-    // Negative control: a link whose cells match NO published state
-    // (one melody note changed) must not gain velocities from anywhere.
+    // §3i supersedes the §3f negative control: exact equality was
+    // too brittle a gate (a link transcribed through chat misses by
+    // a cell or two and lost the whole lane — Stephan's Moonlight
+    // report, 2026-12-02). A near-match (one melody note changed,
+    // 56/57 cells) now restores the MATCHED cells' velocities; the
+    // changed cell itself gains none. A state below the 90%
+    // agreement floor still gains nothing.
     await page.evaluate(() => {
         const ref = JSON.parse(JSON.stringify(
             window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
@@ -403,10 +411,38 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         location.hash = "s=" + window.__loopproof.encode(ref);
     });
     await sleep(600);
+    const nearMatch = await page.evaluate(() => {
+        const st = window.__simState;
+        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
+        const changed = st.patternVels[6][0];
+        let restored = 0;
+        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+            const vs = st.patternVels[t][s];
+            if (Array.isArray(vs) && vs.some((v) => typeof v === "number")) restored++;
+        }
+        return { changedHasVel: Array.isArray(changed) &&
+            changed.some((v) => typeof v === "number"), restored };
+    });
+    check("moonlight: §3i near-match link restores matched cells only",
+        nearMatch.restored > 40 && nearMatch.changedHasVel === false,
+        JSON.stringify(nearMatch));
+    // True negative: scramble a third of the cells — no published
+    // state is within the agreement floor, so nothing is restored.
+    await page.evaluate(() => {
+        const ref = JSON.parse(JSON.stringify(
+            window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
+        let n = 0;
+        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+            if (ref.pattern[t][s] && ref.patternNotes[t][s] && (n++ % 3 === 0))
+                ref.patternNotes[t][s] = [30 + ((t * 7 + s * 13) % 40)];
+        }
+        location.hash = "s=" + window.__loopproof.encode(ref);
+    });
+    await sleep(600);
     const foreignVels = await page.evaluate(() =>
         window.__simState.patternVels.some((row) => row.some((c) =>
             Array.isArray(c) && c.some((v) => typeof v === "number"))));
-    check("moonlight: §3f non-song link state gains no velocities",
+    check("moonlight: §3i non-song link state gains no velocities",
         foreignVels === false);
     // ---------- §3f: the other four songs' velocity fold ----------
     // Each song's reference carries patternVels folded from its
