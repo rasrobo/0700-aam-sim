@@ -2067,6 +2067,91 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         return best;
     };
+    // §3l: the fold-aware second chance. Links shared before the
+    // §3h/§3l sequential re-encodes carry a mod-16 UNION FOLD of
+    // a published state (every step's notes stacked onto the
+    // step's residue) at the fold's own bpm — no direct fuzzy
+    // match is possible (different width, different bpm, cluster
+    // cells), so without this path a legacy link degrades to
+    // flat velocities and default gates, which is exactly the
+    // "still sounds bad" report of 2026-12-03 on the Moonlight
+    // fold link. When the direct match fails, fold every wider
+    // published state down to the incoming width and compare
+    // with the same cell metric: accept the best candidate only
+    // if its agreement clears the floor AND beats every OTHER
+    // song's best by the margin (same-song start states are
+    // prefixes of their reference and score close by design;
+    // cross-song confusion is the risk the margin guards).
+    // Measured on the case that motivated it: Stephan's
+    // Moonlight fold link agrees 0.436 with the fold of the
+    // §3l 168-step reference; the best other song scores
+    // 0.060. On acceptance the published state is substituted
+    // wholesale — the incoming fold is a degraded encoding of
+    // it, not an edit of it — velocities and layer context
+    // included. A state that matches nothing (the player's own
+    // building) is left exactly as it arrived.
+    const LP_FOLD_MIN_AGREEMENT = 0.40;
+    const LP_FOLD_MIN_MARGIN = 0.10;
+    const LP_FOLD_MIN_CELLS = 20;
+    const lpFoldState = (cand, width) => {
+        const out = { bpm: cand.bpm,
+            pattern: Array.from({ length: 16 }, () => new Array(width).fill(false)),
+            patternNotes: Array.from({ length: 16 }, () => new Array(width).fill(null)) };
+        const N = cand.pattern[0].length;
+        for (let t = 0; t < 16; t++) {
+            const acc = new Map();
+            for (let s = 0; s < N; s++) {
+                if (!cand.pattern[t][s]) continue;
+                const r = s % width;
+                if (!acc.has(r)) acc.set(r, new Set());
+                const ns = cand.patternNotes[t][s];
+                if (ns) for (const n of ns) acc.get(r).add(n);
+            }
+            for (const [r, set] of acc) {
+                out.pattern[t][r] = true;
+                out.patternNotes[t][r] = set.size ? [...set].sort((a, b) => a - b) : null;
+            }
+        }
+        return out;
+    };
+    const lpCellAgreement = (a, b) => {
+        let both = 0, same = 0;
+        const width = Math.max(a.pattern[0].length, b.pattern[0].length);
+        for (let t = 0; t < 16; t++) for (let s = 0; s < width; s++) {
+            const ka = s < a.pattern[t].length ? lpCellKey(a, t, s) : null;
+            const kb = s < b.pattern[t].length ? lpCellKey(b, t, s) : null;
+            if (ka === null && kb === null) continue;
+            both++;
+            if (ka === kb) same++;
+        }
+        return both ? same / both : 0;
+    };
+    const lpFoldMatch = (snap) => {
+        if (!lpRefs || !snap || !snap.pattern) return null;
+        const W = snap.pattern[0].length;
+        let cells = 0;
+        for (let t = 0; t < 16; t++) for (let s = 0; s < W; s++)
+            if (snap.pattern[t][s]) cells++;
+        if (cells < LP_FOLD_MIN_CELLS) return null;
+        const scored = [];
+        for (const [slug, song] of Object.entries(lpRefs)) {
+            const cands = [song.reference, ...song.starts.map(st => st.state)];
+            for (const cand of cands) {
+                if (!cand || cand.pattern[0].length <= W) continue;
+                scored.push({ slug, state: cand,
+                              agreement: lpCellAgreement(snap, lpFoldState(cand, W)) });
+            }
+        }
+        if (!scored.length) return null;
+        scored.sort((x, y) => y.agreement - x.agreement);
+        const best = scored[0];
+        const other = scored.find(c => c.slug !== best.slug);
+        const otherScore = other ? other.agreement : 0;
+        if (best.agreement >= LP_FOLD_MIN_AGREEMENT &&
+            best.agreement - otherScore >= LP_FOLD_MIN_MARGIN)
+            return best;
+        return null;
+    };
     const lpRestoredVels = (snap) => {
         if (!snap || lpHasVels(snap)) return snap;
         const m = lpFuzzyMatch(snap);
@@ -2108,7 +2193,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const lpRestoreLoad = (snap) => {
         const full = JSON.parse(JSON.stringify(lpRestoredVels(snap)));
         const m = lpFuzzyMatch(full) || lpFuzzyMatch(snap);
-        return { snap: full, slug: m ? m.slug : null };
+        if (m) return { snap: full, slug: m.slug };
+        // §3l: a legacy fold link (see lpFoldMatch) is upgraded
+        // to the published state it folds, wholesale.
+        const fm = lpFoldMatch(snap);
+        if (fm) return { snap: JSON.parse(JSON.stringify(fm.state)),
+                         slug: fm.slug };
+        return { snap: full, slug: null };
     };
     const lpSnapshot = () => JSON.parse(JSON.stringify({
         bpm: state.bpm, pattern: state.pattern,

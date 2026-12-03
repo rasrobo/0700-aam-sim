@@ -135,12 +135,15 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     // ---------- Stephan's link: fuzzy restore + sounded medians ----------
     await page.goto(BASE + "#s=" + STEPHAN_LINK, { waitUntil: "networkidle2", timeout: 60000 });
+    // §3l: the fold link now UPGRADES at load (lpFoldMatch) to
+    // the 168-step sequential reference — wait for its first
+    // melody onset (step 57) to exist in the loaded snapshot.
     await page.waitForFunction(() => window.__loopproof &&
-        window.__loopproof.snapshot().patternNotes[6][13] != null,
+        window.__loopproof.snapshot().patternNotes[6][57] != null,
         { timeout: 20000 }).catch(() => {});
     await sleep(300);
     const sIdent = await page.evaluate(() => window.__loopproof.fuzzyMatch(window.__loopproof.snapshot()));
-    check("stephan link: fuzzy-identifies as moonlight-sonata",
+    check("stephan link: identifies as moonlight-sonata (§3l fold upgrade, then exact)",
         !!sIdent && sIdent.slug === "moonlight-sonata" && sIdent.agreement > 0.9,
         JSON.stringify(sIdent));
     const sDiff = await page.evaluate(() => {
@@ -148,7 +151,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         const cur = LP.snapshot();
         const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
         let matchedCells = 0, matchedNotes = 0, wrong = [];
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < cur.pattern[0].length; s++) {
             const a = cur.patternNotes[t][s], b = ref.patternNotes[t][s];
             const key = (x) => x ? [...x].sort((p, q) => p - q).join(",") : "";
             if (key(a) !== key(b) || !a) continue;
@@ -165,10 +168,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         sDiff.wrong.length === 0 && sDiff.matchedNotes > 150,
         `${sDiff.matchedCells} cells, ${sDiff.matchedNotes} notes, wrong: ${sDiff.wrong.join(" ")}`);
 
-    // Sounded: play a cycle; per-layer medians vs the reference's.
+    // Sounded: play past the melody's first onsets (step 57 at
+    // 81 BPM ≈ 10.6 s); per-layer medians vs the reference's.
     await page.evaluate(() => { window.__gateLog.length = 0; });
     await page.click("#btn-play");
-    await sleep(5000);
+    await sleep(12500);
     await page.click("#btn-stop");
     const sounded = await page.evaluate(() => {
         const song = window.LOOPPROOF_REFERENCES["moonlight-sonata"];
@@ -196,7 +200,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
         Object.keys(sounded.got).length >= 4;
     check("stephan link: sounded layer medians within ±5 of the reference's",
         medOk, JSON.stringify(sounded.got) + " vs " + JSON.stringify(sounded.exp));
-    const stepDur = 60 / 54.1 / 4;
+    const stepDur = 60 / 81.0 / 4; // §3l: the upgraded state plays at 81 BPM
     check("stephan link: layer context active (melody gate ≈ 7.8 steps, not the 2-step default)",
         sounded.gates.Melody != null && Math.abs(sounded.gates.Melody - 7.8 * stepDur) < 0.35 * stepDur,
         JSON.stringify(sounded.gates));

@@ -148,7 +148,10 @@ function strike(e, pad, note, vel, opts) {
     walk(song.reference);
     for (const s of (song.starts || [])) walk(s.state);
   }
-  check(`struck pitch census is the expected 38 pitches`, struck.size === 38,
+  // §3l: 43 — Moonlight's sequential re-encode strikes the
+  // written bass pitches 30/32/33/34/35, layered natively by
+  // the kit extension (keycenters 30/33) in the same change.
+  check(`struck pitch census is the expected 43 pitches`, struck.size === 43,
         `got ${struck.size}`);
   for (const n of [...struck].sort((a, b) => a - b)) {
     const layers = (MAN.noteLayers || {})[String(n)];

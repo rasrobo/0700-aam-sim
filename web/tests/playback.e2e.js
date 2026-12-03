@@ -18,6 +18,10 @@
  *   - §3h: Rising Sun's sequential re-encode — the loaded data is
  *     the 48-step cycle, and one full played cycle's strike stream
  *     equals the reference step for step at the produced duration.
+ *   - §3l: Moonlight's sequential re-encode — the loaded data is
+ *     the 168-step strain at 81 BPM (triplet eighths), velocities
+ *     are the strain's exact per-onset values, and a pre-§3l fold
+ *     link upgrades to the published state (lpFoldMatch).
  *   - Transport non-regression: STOP halts, CLEAR empties.
  * Run:  NODE_PATH=<dir with puppeteer-core> node web/tests/playback.e2e.js
  */
@@ -215,9 +219,12 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     check("moonlight: selector load applies the reference exactly", await snapEq("moonlight-sonata"));
     await page.evaluate(() => { window.__gateLog.length = 0; window.__velLog.length = 0; });
     await page.click("#btn-play-start");
-    await sleep(5000); // > 1 loop at 54.1 BPM (4.43 s)
+    // §3l: the strain runs 168 steps at 81 BPM (185 ms triplet
+    // eighths, 31.11 s cycle); 13.5 s covers steps 0-72, past
+    // the melody's first onsets (steps 57/59/60/69/71).
+    await sleep(13500);
     const logM = await gateLog();
-    const sdM = stepDur(54.1);
+    const sdM = stepDur(81.0);
     const m15 = logM.filter(e => e.track === 15);
     const m6 = logM.filter(e => e.track === 6);
     check("moonlight: triplets gated at 1.2 steps",
@@ -275,39 +282,40 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         ring.natural.tail > 0.005 * ring.natural.head &&
         ring.gated.tail < 0.001 * ring.gated.head,
         JSON.stringify(ring));
-    // §3c: the melody fold must never strike the G4/G#4 semitone
-    // pair together — every track-6 cell is a single pitch, and no
-    // cell holds both 67 and 68.
+    // §3l (was §3c): the melody must never strike the G4/G#4
+    // semitone pair together — every track-6 cell is a single
+    // pitch, and no cell holds both 67 and 68.
     const moonCells = await page.evaluate(() =>
         window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference.patternNotes[6]);
-    check("moonlight: §3c melody cells are single-pitch, no G4+G#4 cluster",
+    check("moonlight: §3l melody cells are single-pitch, no G4+G#4 cluster",
         moonCells.every(c => c == null || (c.length === 1 && !(c.includes(67) && c.includes(68)))),
-        JSON.stringify(moonCells));
-    // §3e: per-cell velocities. The reference carries patternVels
-    // folded from the input MIDI (moonlight_v2.mid: chords median
-    // 47, bass 60, triplets 54, melody 107; drums constant
-    // 62/54/34). The sequencer must strike every note at its stored
-    // velocity — a flat-110 strike anywhere in Moonlight fails.
+        JSON.stringify(moonCells.filter(Boolean)));
+    // §3l (was §3e): per-cell velocities. The reference carries
+    // patternVels = the input MIDI's exact per-onset values
+    // (moonlight_v2.mid strain: chords median 47, bass 60,
+    // triplets 54, melody 107; drums constant 62/54/34). The
+    // sequencer must strike every note at its stored velocity —
+    // a flat-110 strike anywhere in Moonlight fails.
     const velData = await page.evaluate(() =>
         window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference);
     let aligned = !!velData.patternVels;
     const storedByTrack = {};
     if (aligned) {
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < velData.pattern[0].length; s++) {
             const ns = velData.patternNotes[t][s], vs = velData.patternVels[t][s];
             if (ns) { if (!vs || vs.length !== ns.length) aligned = false; }
             else if (velData.pattern[t][s]) { if (!vs || vs.length !== 1) aligned = false; }
             if (vs) (storedByTrack[t] = storedByTrack[t] || []).push(...vs);
         }
     }
-    check("moonlight: §3e patternVels present and index-aligned with patternNotes", aligned);
+    check("moonlight: §3l patternVels present and index-aligned with patternNotes", aligned);
     const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
     const medExp = { 7: 47, 13: 60, 15: 54, 6: 107 };
-    check("moonlight: §3e stored layer medians within ±5 of the input MIDI's",
+    check("moonlight: §3l stored layer medians within ±5 of the input MIDI's",
         Object.entries(medExp).every(([t, m]) =>
             storedByTrack[t] && Math.abs(median(storedByTrack[t]) - m) <= 5),
         JSON.stringify(Object.fromEntries(Object.keys(medExp).map(t => [t, storedByTrack[t] && median(storedByTrack[t])]))));
-    check("moonlight: §3e drum cells carry the input's constants (62/54/34)",
+    check("moonlight: §3l drum cells carry the input's constants (62/54/34)",
         [62, 54, 34].every((v, t) => {
             const cells = velData.patternVels[t].filter((c, s) => velData.pattern[t][s]);
             return cells.length > 0 && cells.every(c => c.length === 1 && c[0] === v);
@@ -322,13 +330,13 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
             velViol.push(`${e.track}:${e.step}:${e.note}@${e.vel && e.vel.toFixed(3)}`);
         }
     }
-    check("moonlight: §3e every pitched strike at its stored cell velocity (no flat 110)",
+    check("moonlight: §3l every pitched strike at its stored cell velocity (no flat 110)",
         logM.length > 100 && velViol.length === 0,
         `strikes=${logM.length} violations=${velViol.slice(0, 5)}`);
     const velLogM = await page.evaluate(() => window.__velLog.splice(0));
     const drumExp = { kick: 62, snare: 54, hat_closed: 34 };
     const drumHits = velLogM.filter(e => e.name in drumExp);
-    check("moonlight: §3e drum strikes at the input's velocities (62/54/34)",
+    check("moonlight: §3l drum strikes at the input's velocities (62/54/34)",
         drumHits.length >= 8 && drumHits.every(e => near(e.vel * 127, drumExp[e.name], 1.5)),
         `n=${drumHits.length} vels=${[...new Set(drumHits.map(e => Math.round(e.vel * 127)))]}`);
     await page.click("#btn-stop");
@@ -358,7 +366,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
         const st = window.__simState;
         if (JSON.stringify(st.pattern) !== JSON.stringify(ref.pattern)) return "pattern differs";
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < ref.pattern[0].length; s++) {
             const a = st.patternNotes[t][s], b = ref.patternNotes[t][s];
             if ((a == null) !== (b == null)) return `notes null-mismatch ${t},${s}`;
             const vs = st.patternVels && st.patternVels[t][s];
@@ -381,7 +389,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         linkEq === "ok", linkEq);
     await page.evaluate(() => { window.__gateLog.length = 0; window.__velLog.length = 0; });
     await page.click("#btn-play-start");
-    await sleep(5000); // > 1 loop at 54.1 BPM
+    await sleep(13000); // steps 0-70 of the §3l 168-step cycle
     const logL = await gateLog();
     const velViolL = [];
     for (const e of logL) {
@@ -407,16 +415,18 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
     await page.evaluate(() => {
         const ref = JSON.parse(JSON.stringify(
             window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
-        ref.patternNotes[6][0] = [65];
+        // §3l: mutate an existing melody cell (step 57, the
+        // strain's first melody onset — step 0 is empty now).
+        ref.patternNotes[6][57] = [65];
         location.hash = "s=" + window.__loopproof.encode(ref);
     });
     await sleep(600);
     const nearMatch = await page.evaluate(() => {
         const st = window.__simState;
         const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
-        const changed = st.patternVels[6][0];
+        const changed = st.patternVels[6][57];
         let restored = 0;
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < st.pattern[0].length; s++) {
             const vs = st.patternVels[t][s];
             if (Array.isArray(vs) && vs.some((v) => typeof v === "number")) restored++;
         }
@@ -424,7 +434,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
             changed.some((v) => typeof v === "number"), restored };
     });
     check("moonlight: §3i near-match link restores matched cells only",
-        nearMatch.restored > 40 && nearMatch.changedHasVel === false,
+        nearMatch.restored > 300 && nearMatch.changedHasVel === false,
         JSON.stringify(nearMatch));
     // True negative: scramble a third of the cells — no published
     // state is within the agreement floor, so nothing is restored.
@@ -432,7 +442,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
         const ref = JSON.parse(JSON.stringify(
             window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference));
         let n = 0;
-        for (let t = 0; t < 16; t++) for (let s = 0; s < 16; s++) {
+        for (let t = 0; t < 16; t++) for (let s = 0; s < ref.pattern[0].length; s++) {
             if (ref.pattern[t][s] && ref.patternNotes[t][s] && (n++ % 3 === 0))
                 ref.patternNotes[t][s] = [30 + ((t * 7 + s * 13) % 40)];
         }
@@ -444,6 +454,46 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
             Array.isArray(c) && c.some((v) => typeof v === "number"))));
     check("moonlight: §3i non-song link state gains no velocities",
         foreignVels === false);
+    // ---------- §3l: a pre-§3l fold link upgrades wholesale ----------
+    // Stephan's shared Moonlight links predate the sequential
+    // re-encode: they carry the mod-16 union fold at 54.1 BPM.
+    // Fold the current reference the same way, share THAT as a
+    // v1 link, and the load must substitute the published
+    // 168-step state — notes, velocities and bpm — not degrade
+    // to flat velocities and default gates (lpFoldMatch).
+    await page.evaluate(() => {
+        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
+        const W = 16;
+        const fold = { bpm: 54.1,
+            pattern: Array.from({ length: 16 }, () => new Array(W).fill(false)),
+            patternNotes: Array.from({ length: 16 }, () => new Array(W).fill(null)),
+            patternVels: null };
+        for (let t = 0; t < 16; t++) {
+            const acc = new Map();
+            for (let s = 0; s < ref.pattern[0].length; s++) {
+                if (!ref.pattern[t][s]) continue;
+                const r = s % W;
+                if (!acc.has(r)) acc.set(r, new Set());
+                (ref.patternNotes[t][s] || []).forEach(n => acc.get(r).add(n));
+            }
+            for (const [r, set] of acc) {
+                fold.pattern[t][r] = true;
+                fold.patternNotes[t][r] = set.size ? [...set].sort((a, b) => a - b) : null;
+            }
+        }
+        location.hash = "s=" + window.__loopproof.encode(fold);
+    });
+    await sleep(600);
+    const foldUp = await page.evaluate(() => {
+        const ref = window.LOOPPROOF_REFERENCES["moonlight-sonata"].reference;
+        const st = window.__simState;
+        return { bpm: st.bpm, width: st.pattern[0].length,
+            notesEq: JSON.stringify(st.patternNotes) === JSON.stringify(ref.patternNotes),
+            velsEq: JSON.stringify(st.patternVels) === JSON.stringify(ref.patternVels) };
+    });
+    check("moonlight: §3l fold link upgrades to the published 168-step state",
+        foldUp.bpm === 81 && foldUp.width === 168 && foldUp.notesEq && foldUp.velsEq,
+        JSON.stringify(foldUp));
     // ---------- §3f: the other four songs' velocity fold ----------
     // Each song's reference carries patternVels folded from its
     // produced MIDI (generator §3f): present and index-aligned on

@@ -31,12 +31,19 @@ function check(name, ok, detail) {
 }
 
 // Engine resolution, mirrored from audio.js schedulePitch + the
-// manifest loader: exact-note sample wins (shift 0); otherwise the
-// pad's sample shifted from its root; an unpitched pad sample (drums)
-// never pitch-shifts.
+// manifest loader: a velocity-layered pitch (§3j noteLayers —
+// rendered at the struck pitch from its covering keycenter, at
+// most a 1-semitone offline shift) plays at rate 1, shift 0;
+// an exact-note sample wins (shift 0); otherwise the pad's
+// sample shifted from its root; an unpitched pad sample (drums)
+// never pitch-shifts. (§3l completed this mirror: it predated
+// the layers and passed §3j only because every then-struck
+// non-exact pitch sat within ±2 of its pad root — Moonlight's
+// written bass 30–35, layered natively in §3l, exposed it.)
 const padRoot = {};
 for (const [pad, root] of Object.entries(MAN.notes || {})) padRoot[Number(pad)] = root;
 const exact = MAN.noteSamples || {};
+const layered = MAN.noteLayers || {};
 
 let total = 0, bent = 0, worst = 0, worstWhere = "";
 for (const [slug, song] of Object.entries(REFS)) {
@@ -50,7 +57,7 @@ for (const [slug, song] of Object.entries(REFS)) {
                 if (!ns) continue;
                 for (const n of ns) {
                     total++;
-                    const shift = exact[n] ? 0
+                    const shift = (exact[n] || layered[n]) ? 0
                         : (padRoot[t] != null ? n - padRoot[t] : 0);
                     if (Math.abs(shift) > 2) {
                         bent++;

@@ -146,20 +146,41 @@ class AudioEngine {
             const noteLayers = man.noteLayers || {};
             const layerNames = Object.values(noteLayers).flat();
             const names = [...new Set([...Object.values(pads), ...Object.values(noteSamples), ...layerNames])];
+            // §3l: per-file failure isolation. Promise.all made
+            // the whole kit hostage to a single failed
+            // fetch/decode — one missing file silently dropped
+            // EVERY sample to the synth voices (console line
+            // only). A missing file now costs just its own
+            // notes (the playback paths already null-guard a
+            // missing buffer) and is named in the console; the
+            // kit loads with what arrived.
             const loaded = await Promise.all(names.map(async (n) => {
-                const r = await fetch(base + n + ".wav");
-                const ab = await r.arrayBuffer();
-                return [n, await this.ctx.decodeAudioData(ab)];
+                try {
+                    const r = await fetch(base + n + ".wav");
+                    if (!r.ok) throw new Error("sample fetch failed: " + n);
+                    const ab = await r.arrayBuffer();
+                    return [n, await this.ctx.decodeAudioData(ab)];
+                } catch (e) {
+                    console.warn("[sampler] sample unavailable, continuing without it:", n);
+                    return null;
+                }
             }));
-            this.samples = Object.fromEntries(loaded);
+            const ok = loaded.filter(Boolean);
+            if (ok.length < loaded.length)
+                console.warn(`[sampler] ${loaded.length - ok.length} sample file(s) unavailable`);
+            this.samples = Object.fromEntries(ok);
             this.samplePads = pads;
             this.sampleMix = man.mix || {};
             this.sampleNotes = man.notes || {};
             this.noteSamples = noteSamples;
             this.noteLayers = noteLayers;
             this.layerBounds = Array.isArray(man.layerBounds) ? man.layerBounds : null;
-            this.samplesReady = true;
-            console.log("[sampler] loaded", names.length, "samples");
+            // Zero arrivals keeps the synth fallback (the
+            // pre-§3l behaviour for a bare checkout): claiming
+            // ready with an empty kit would silence the pitched
+            // path instead of falling back.
+            this.samplesReady = ok.length > 0;
+            console.log("[sampler] loaded", ok.length, "samples");
         } catch (e) {
             console.warn("[sampler] no samples loaded, using synth voices:", e.message);
             this.samplesReady = false;

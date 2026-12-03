@@ -137,6 +137,58 @@ for (const [slug, [names, total]] of Object.entries(expected)) {
         `missing=${res.missing.length}`);
 }
 
+// ---------- §3l: Moonlight's sequential strain, encoded ----------
+// The §3c–§3e reference was a mod-16 union fold of the 168-step
+// strain (7–23 pitched notes struck simultaneously per step);
+// §3l re-encodes it on the verified score's own grid, the §3h
+// cure. The golden pins the sequential data itself — the fold
+// must fail here.
+{
+    const ms = REFS["moonlight-sonata"];
+    const ref = ms.reference;
+    check("§3l moonlight: reference is the 168-step cycle at 81.0 BPM (185.185 ms triplet eighths, 31.11 s cycle)",
+        ref.pattern[0].length === 168 && Math.abs(ref.bpm - 81.0) < 1e-9 &&
+        Math.abs(168 * (60000 / ref.bpm) / 4 - 31111) < 2,
+        `width=${ref.pattern[0].length} bpm=${ref.bpm}`);
+    check("§3l moonlight: triplet arpeggio strikes ONE note per step (56-61-64 cycle)",
+        JSON.stringify(ref.patternNotes[15][0]) === "[56]" &&
+        JSON.stringify(ref.patternNotes[15][1]) === "[61]" &&
+        JSON.stringify(ref.patternNotes[15][2]) === "[64]" &&
+        ref.patternNotes[15].every(c => Array.isArray(c) && c.length === 1));
+    let maxSim = 0, singles = 0;
+    for (let s = 0; s < 168; s++) {
+        const n = [6, 7, 13, 15].reduce((a, t) =>
+            a + ((ref.patternNotes[t][s] || []).length), 0);
+        if (n > maxSim) maxSim = n;
+        if (n === 1) singles++;
+    }
+    check("§3l moonlight: simultaneity census — max 8 (the written bar-6 head), 135 single-note steps",
+        maxSim === 8 && singles === 135, `max=${maxSim} singles=${singles}`);
+    check("§3l moonlight: bass at written pitch — the sub-36 lows the fold displaced are native (30/33/35)",
+        JSON.stringify(ref.patternNotes[13][30]) === "[30,42]" &&
+        JSON.stringify(ref.patternNotes[13][24]) === "[33,45]" &&
+        JSON.stringify(ref.patternNotes[13][12]) === "[35,47]");
+    const melSteps = [];
+    ref.patternNotes[6].forEach((c, s) => { if (c) melSteps.push(s); });
+    check("§3l moonlight: melody is the strain's 23 onsets, each a single pitch",
+        melSteps.length === 23 &&
+        ref.patternNotes[6].every(c => c == null || c.length === 1),
+        `onsets=${melSteps.length}`);
+    check("§3l moonlight: ending sonority declared",
+        JSON.stringify(ms.ending) === "[37,49,61,64,68]",
+        JSON.stringify(ms.ending));
+    // The fold itself must now FAIL the Triplets stage: strike
+    // step 1's triplet note as part of a simultaneity cluster,
+    // as the old data taught, and the sequential cell is wrong.
+    const stages = M.deriveStages(ms);
+    const trip = stages.find(s => s.kind === "layer" && s.name === "Triplets");
+    const learner = clone(trip.targetState);
+    learner.patternNotes[15][1] = [56, 61, 64];
+    const res = M.checkAttempt(learner, trip, M.deriveKeySet(ms));
+    check("§3l moonlight: the old union fold fails the Triplets stage",
+        res.pass === false, JSON.stringify(res).slice(0, 120));
+}
+
 // ---------- The match rule, on Für Elise's Bass stage ----------
 const fe = REFS["fur-elise"];
 const feStages = M.deriveStages(fe);
