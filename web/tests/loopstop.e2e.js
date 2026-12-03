@@ -10,6 +10,9 @@
  *   (c) pressing STOP mid-run resets the countdown to the full count;
  *   (d) pressing PLAY mid-run restarts the countdown;
  *   (e) disarming (OFF) mid-run lets playback run on.
+ * §3k note: this suite used to run on the Saints boot pattern. The
+ * machine now boots empty and PLAY is inert on an empty grid, so the
+ * setup seeds a minimal groove of its own before pressing PLAY.
  * Run:  NODE_PATH=/tmp/harness/node_modules node web/tests/loopstop.e2e.js
  * (needs puppeteer-core + a Chrome/Chromium binary; CHROME env overrides)
  */
@@ -84,15 +87,27 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     // 280 BPM -> step = 53.6ms, one 16-step loop ~= 857ms.
     await setBpm(280);
 
+    // §3k: no boot pattern any more — seed a minimal groove (kick on
+    // 1 and 3, snare on 2 and 4) so PLAY has something to play.
+    await page.evaluate(() => {
+        const st = window.__simState;
+        [0, 8].forEach(s => { st.pattern[0][s] = true; });
+        [4, 12].forEach(s => { st.pattern[1][s] = true; });
+    });
+
     // (a) OFF by default: never stops on its own.
     let s = await S();
     check("default: control OFF, state disarmed", s.sel === "0" && s.loopStop === 0 && s.left === "",
         `sel=${s.sel} loopStop=${s.loopStop}`);
     await armWraps();
     await click("btn-play");
-    await sleep(2200); // ~2.5 loops
+    // Poll for 2 full loops instead of sleeping a fixed ~2.5 loops:
+    // this VM's timers run at variable rate under load, and the
+    // pinned contract is "never stops on its own", not a wall-clock
+    // duration. (Same waitFor style as scenario (b).)
+    await waitFor(async () => (await wraps()) >= 2, 12000, "2 full loops");
     s = await S();
-    check("off: still playing after ~2.5 loops", s.playing === true && (await wraps()) >= 2,
+    check("off: still playing after 2 full loops", s.playing === true && (await wraps()) >= 2,
         `playing=${s.playing} wraps=${await wraps()}`);
     await click("btn-stop");
 
@@ -141,7 +156,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await click("btn-play");
     await sleep(300); // mid first (and only armed) loop
     await page.select("#loop-stop-count", "0");
-    await sleep(1400); // ~1.6 more loops: the armed stop would have fired by now
+    // The armed stop would have fired at the first loop boundary;
+    // poll until the playhead has wrapped twice (well past it),
+    // however long this VM's timers take to get there.
+    await waitFor(async () => (await wraps()) >= 2, 12000, "2 wraps past the disarm");
     s = await S();
     check("disarm mid-run: playback runs on", s.playing === true && (await wraps()) >= 2,
         `playing=${s.playing} wraps=${await wraps()}`);
