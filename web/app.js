@@ -84,36 +84,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }))
     };
 
-    // Default demo song: "When the Saints Go Marching In" (public
-    // domain) — the opening phrase as a one-bar loop, so the machine
-    // plays a tune everyone knows the moment you press PLAY.
-    // (Replaced 2026-11-23: the old factory groove hammered a pitched
-    // D4 sample on all 16 steps as a "shaker" and stabbed unrelated
-    // bass pitches — noise, not a song.)
-    // Drums (marching): kick on beats 1 and 3, snare on 2 and 4,
-    // closed hat on every eighth note.
-    [0, 8].forEach(s => state.pattern[0][s] = true);
-    [4, 12].forEach(s => state.pattern[1][s] = true);
-    [0, 2, 4, 6, 8, 10, 12, 14].forEach(s => state.pattern[2][s] = true);
-    // Voicing rule (2026-11-24, the anti-warp rule): a keygroup note
-    // is a playback-rate shift from the sample's root, and big shifts
-    // sound warped — the old demo ran the melody on mel_d4 (root 62)
-    // at +5/+9/+10/+12 semitones. So every demo note sits on the
-    // track whose root is closest to it, keeping shifts within a few
-    // semitones — the same reason the song renders use a soundfont
-    // (a real sample near every pitch) instead of one stretched one.
-    // Bass: G2 on track 12 (bass_fs1, root 42, +1), D3 on track 14
-    // (bass_gs1, root 44, +6) — patternNotes carry the pitches,
-    // exactly as an overdub capture would have written them.
-    state.pattern[12][0] = true;  state.patternNotes[12][0] = [43];   // G2
-    state.pattern[12][8] = true;  state.patternNotes[12][8] = [43];   // G2
-    state.pattern[14][12] = true; state.patternNotes[14][12] = [50];  // D3
-    // Melody on track 6 (hook_gs4, root 68): G4 B4 C5 D5 at
-    // -1/+3/+4/+6 semitones — "Oh when the saints..."
-    [[0, 67], [4, 71], [8, 72], [12, 74]].forEach(([s, n]) => {
-        state.pattern[6][s] = true;
-        state.patternNotes[6][s] = [n];
-    });
+    // §3k (Stephan's directive, 2026-12-03): the machine boots EMPTY.
+    // There is no demo pattern any more — the old boot default ("When
+    // the Saints Go Marching In" as a one-bar loop) meant a fresh
+    // visit played a song nobody chose, and it confounded every
+    // by-ear check of a LEARN song (and every capture, which had to
+    // CLEAR before PLAY). The pattern starts all-false, and PLAY is
+    // inert until something is loaded or entered — see the gate in
+    // setTransportState.
 
     // --- Instantiate Audio Engine ---
     const audio = new AudioEngine();
@@ -979,7 +957,28 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnPlay = document.getElementById("btn-play");
     const btnPlayStart = document.getElementById("btn-play-start");
 
+    // §3k: PLAY is inert on an empty grid. The machine boots empty
+    // (no demo pattern), so PLAY does nothing until there is something
+    // to play: a LEARN song, a share-link state, or cells the user
+    // entered themselves — all of those put cells in the pattern, so
+    // "any cell set" is the whole test. The one exemption is an
+    // active Stages session: its Try phases (the first stage, and
+    // checkpoints — "the loop is empty, rebuild from memory") start
+    // the transport on an empty grid on purpose so the learner can
+    // overdub into the running loop; stages.js exposes its session
+    // through window.__stagesActive for exactly this check.
+    function patternHasContent() {
+        for (let t = 0; t < 16; t++)
+            for (let s = 0; s < state.pattern[t].length; s++)
+                if (state.pattern[t][s]) return true;
+        return false;
+    }
+    function stagesSessionActive() {
+        return typeof window.__stagesActive === "function" && window.__stagesActive();
+    }
+
     function setTransportState(playing, recording = false, overdubbing = false) {
+        if (playing && !patternHasContent() && !stagesSessionActive()) playing = false;
         const wasPlaying = state.isPlaying;
         state.isPlaying = playing;
         state.isRecording = recording;
@@ -2842,7 +2841,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // --- 2) "Get to know the device" guided tour -----------------
     const TOUR_STEPS = [
         { sel: "#btn-play", title: "Start with PLAY",
-          body: "This is the heartbeat of the machine. PLAY starts the 16-step loop; STOP halts it. A starter groove is already loaded — press PLAY now and hear it go round." },
+          body: "This is the heartbeat of the machine. PLAY starts the 16-step loop; STOP halts it. The machine boots empty, so first give it something to play — pick a song in LEARN, or click some steps on in STEP SEQ — then press PLAY and hear it go round." },
         { sel: "#btn-tap-tempo", title: "Tap the tempo",
           body: "No typing numbers: TAP TEMPO takes the speed from your taps. Four steady taps and the loop follows your feel — the BPM you've tapped shows on the screen." },
         { sel: "#btn-step-seq", title: "Program the beats",

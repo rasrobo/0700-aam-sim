@@ -62,6 +62,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const LS_KEY = (window.__aamPlayers && window.__aamPlayers.key)
         ? window.__aamPlayers.key("loopproof.stages.v1") : "loopproof.stages.v1";
     let ses = null; // {slug, song, stages, keySet, idx, accumulated, phase, backing, practiceBpm, cleanLoops, ghosts, watcher, prevStep, finished}
+    // §3k: app.js's PLAY gate (inert on an empty grid) exempts an
+    // active Stages session — Try phases start the transport on an
+    // empty grid so the learner can overdub into the running loop.
+    window.__stagesActive = () => !!ses && !ses.finished;
 
     const loadProgress = () => {
         try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; }
