@@ -85,8 +85,8 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     // §3k (Stephan's directive, 2026-12-03): the machine boots EMPTY.
-    // There is no demo pattern any more — the old boot default ("When
-    // the Saints Go Marching In" as a one-bar loop) meant a fresh
+    // There is no demo pattern any more — the old boot default (a
+    // built-in one-bar demo loop) meant a fresh
     // visit played a song nobody chose, and it confounded every
     // by-ear check of a LEARN song (and every capture, which had to
     // CLEAR before PLAY). The pattern starts all-false, and PLAY is
@@ -1965,31 +1965,26 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const a of KEY_ACTIONS) row(actCol, a.keys, a.label);
     }
 
-    // --- Demo mode: the Saints loop teaches the key map ---
-    // The demo song is "When the Saints Go Marching In" — the old
-    // boot default, removed in §3k so the machine boots empty; it
-    // lives on as an on-demand demo. WATCH THE DEMO (in the key-map
-    // modal) loads it and plays it while the keyboard strip under
-    // the top bar lights the computer key for each pad as it sounds.
-    // Pressing any mapped key takes over (see the handler above);
-    // stopping the transport or loading something else ends the
-    // strip on its own. Demo construction is the §3k-removed boot
-    // block, verbatim (anti-warp voicing of 2026-11-24 included).
-    const demoSaintsState = () => {
-        const pattern = Array.from({ length: 16 }, () => new Array(16).fill(false));
-        const patternNotes = Array.from({ length: 16 }, () => new Array(16).fill(null));
-        const put = (t, s, n) => {
-            pattern[t][s] = true;
-            if (n != null) patternNotes[t][s] = [n];
-        };
-        [0, 8].forEach((s) => put(0, s));                        // kick
-        [4, 12].forEach((s) => put(1, s));                       // snare
-        [0, 2, 4, 6, 8, 10, 12, 14].forEach((s) => put(2, s));  // hats
-        put(12, 0, 43); put(12, 8, 43);                          // bass G2
-        put(14, 12, 50);                                         // bass D3
-        [[0, 67], [4, 71], [8, 72], [12, 74]].forEach(([s, n]) => put(6, s, n)); // melody
-        return { bpm: 120, pattern, patternNotes, patternVels: blankPatternVels(16) };
-    };
+    // --- Demo mode: the song in the machine teaches the key map ---
+    // WATCH THE DEMO (in the key-map modal) plays whatever is in the
+    // machine while the keyboard strip under the top bar lights the
+    // computer key for each pad as it sounds. On an empty machine it
+    // first loads the finished loop of the LEARN song the player has
+    // been working with — their last selector pick, else the song
+    // the panel is showing, else the first LEARN song — and the
+    // LEARN panel's identification line names what is playing, so
+    // the strip needs no title of its own. Pressing any mapped key
+    // takes over (see the handler above); stopping the transport or
+    // loading something else ends the strip on its own. (The old
+    // built-in demo song was removed entirely in v1.2.1 — Stephan's
+    // order: full removal, not a swap.)
+    let demoLastSong = null;
+    const lpSelForDemo = document.getElementById("lp-song");
+    if (lpSelForDemo) {
+        lpSelForDemo.addEventListener("change", () => {
+            if (lpSelForDemo.value !== "__custom") demoLastSong = lpSelForDemo.value;
+        });
+    }
     let demoMode = false;
     let demoEnc = null;
     const kbStrip = document.getElementById("kb-strip");
@@ -2024,9 +2019,21 @@ document.addEventListener("DOMContentLoaded", () => {
         },
     };
     const startDemo = () => {
-        const snap = demoSaintsState();
-        demoEnc = lpEncode(snap);
-        lpApply(snap);
+        if (!patternHasContent()) {
+            // Empty machine: load the finished loop of the LEARN song
+            // the player has been working with, so the demo has
+            // something to play. lpDoApply keeps the shareable link
+            // and the panel's identification in step.
+            if (!lpRefs) return;
+            const slug = (lpSongSel && lpRefs[lpSongSel.value]) ? lpSongSel.value
+                : (demoLastSong && lpRefs[demoLastSong]) ? demoLastSong
+                : Object.keys(lpRefs)[0];
+            const song = slug ? lpRefs[slug] : null;
+            if (!song) return;
+            lpDoApply(song.reference);
+            if (!patternHasContent()) return;
+        }
+        demoEnc = lpEncode(state);
         demoMode = true;
         if (kbStrip) kbStrip.classList.remove("hidden");
         setTransportState(true);

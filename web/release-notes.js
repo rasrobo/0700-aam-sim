@@ -11,6 +11,16 @@
 
     var RELEASE_NOTES = [
         {
+            version: "1.2.1",
+            date: "2026-12-03",
+            notes: [
+                "The old built-in demo song is gone. Watch the Demo now " +
+                "plays the song loaded in the machine — on an empty " +
+                "machine it loads the finished loop of your LEARN song " +
+                "first — with the keys lighting as it plays."
+            ]
+        },
+        {
             version: "1.2.0",
             date: "2026-12-03",
             notes: [

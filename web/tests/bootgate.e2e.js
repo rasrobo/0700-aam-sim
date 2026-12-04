@@ -1,6 +1,6 @@
 /**
  * End-to-end test for §3k (Stephan's directive, 2026-12-03): the
- * machine boots EMPTY (the "When the Saints Go Marching In" boot
+ * machine boots EMPTY (the built-in boot
  * default is gone) and PLAY is inert on an empty grid.
  *   - fresh load: the pattern is all-false; PLAY and PLAY START
  *     produce zero strikes and the transport never starts;
@@ -113,7 +113,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => window.__simState &&
         document.querySelectorAll("#lp-song option").length >= 5, { timeout: 20000 });
     let s = await state();
-    check("boot: pattern is empty on a fresh load (no Saints default)", s.hits === 0, `hits=${s.hits}`);
+    check("boot: pattern is empty on a fresh load (no boot default)", s.hits === 0, `hits=${s.hits}`);
     await clearLogs();
     await page.click("#btn-play");
     await sleep(1500);

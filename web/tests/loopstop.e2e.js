@@ -10,7 +10,7 @@
  *   (c) pressing STOP mid-run resets the countdown to the full count;
  *   (d) pressing PLAY mid-run restarts the countdown;
  *   (e) disarming (OFF) mid-run lets playback run on.
- * §3k note: this suite used to run on the Saints boot pattern. The
+ * §3k note: this suite used to run on the old boot pattern. The
  * machine now boots empty and PLAY is inert on an empty grid, so the
  * setup seeds a minimal groove of its own before pressing PLAY.
  * Run:  NODE_PATH=/tmp/harness/node_modules node web/tests/loopstop.e2e.js

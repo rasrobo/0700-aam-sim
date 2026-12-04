@@ -11,6 +11,17 @@ The same notes appear in the simulator's built-in RELEASE NOTES panel
 Every version bump updates all three in the same commit — see
 [RELEASING.md](RELEASING.md) for the standing flow.
 
+## [1.2.1] - 2026-12-03
+
+### Removed
+
+- The old Saints demo song is gone — removed entirely, data and all
+  (Stephan's call: full removal, not a swap). Watch the Demo now plays
+  the song loaded in the machine; on an empty machine it loads the
+  finished loop of your LEARN song first. The keyboard strip still
+  lights each key as its pad sounds, and the LEARN panel names what
+  is playing.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
