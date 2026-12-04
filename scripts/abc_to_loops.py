@@ -5,7 +5,7 @@ No hand-written note tables. music21 reads the score, chords are placed by their
 offsets (not one per bar), the parts are rendered with FluidSynth + a GM soundfont, and the
 result is cut on exact bar boundaries with identical lengths.
 
-    python3 scripts/abc_to_loops.py --abc saints --bpm 120 --out web/samples-abc-saints
+    python3 scripts/abc_to_loops.py --abc exercise --bpm 120 --out web/samples-abc-exercise
 
 Parts:
   melody  trumpet (GM 56), straight from the score
@@ -28,16 +28,13 @@ PROG = {"drums": 0, "bass": 33, "chords": 16, "melody": 56}
 CHAN = {"drums": 9, "bass": 0, "chords": 1, "melody": 2}
 
 SCORES = {
-    "saints": """X:18787
-T:When the saints go marching in
+    "exercise": """X:1
+T:Scale and arpeggio exercise
 M:4/4
 L:1/4
 K:C
-z C E F |: "C" G4- | G C E F | G4- |
-G C E F | G2 "Em/B" E2 | "Am" C2 "Dm" E2 |
-"G7" D4- | D E E D | "C" C3 C | "C7" E2 G2 |
-"F" G F3- | "Fm" F F E F | "C" G2 "Am" E2 |
-"Dm7" C2 "G7" D2 | "C" C4- :|
+"C" C E G c | "F" F A c f | "G" G B d g | "C" e c G E |
+"C" C D E F | "C" G A B c' | "G" G B d B | "C" C4 |
 """,
     "rising": """X:1
 T:House of the Rising Sun

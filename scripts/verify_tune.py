@@ -21,8 +21,8 @@ import argparse
 import sys
 from pathlib import Path
 
-# Published scores, embedded so the check works offline. Both are traditional tunes; the
-# sheet is the reference, not this file.
+# Scores embedded so the check works offline: one published traditional tune and one
+# original exercise written for this suite. The sheet is the reference, not this file.
 SCORES = {
     "rising": {
         "source": "https://englishtap.co.uk/music/abc-notation-files/"
@@ -38,17 +38,15 @@ E2||"Am" A4 B2 |"C" c4 e2 |"D" d4 A2 |"F" c4 e2 |
         "bars_per_cycle": 8,
         "counts": 8,          # one long note per bar
     },
-    "saints": {
-        "source": "https://demodb.org/en/songs/when_the_saints_go_marching_in",
-        "abc": """X:18787
-T:When the saints go marching in
+    "exercise": {
+        "source": "original exercise, written for this test suite",
+        "abc": """X:1
+T:Scale and arpeggio exercise
+M:4/4
 L:1/4
 K:C
-z C E F |: "C" G4- | G C E F | G4- |
-G C E F | G2 "Em/B" E2 | "Am" C2 "Dm" E2 |
-"G7" D4- | D E E D | "C" C3 C | "C7" E2 G2 |
-"F" G F3- | "Fm" F F E F | "C" G2 "Am" E2 |
-"Dm7" C2 "G7" D2 | "C" C4- :|
+"C" C E G c | "F" F A c f | "G" G B d g | "C" e c G E |
+"C" C D E F | "C" G A B c' | "G" G B d B | "C" C4 |
 """,
         "bars_per_cycle": 8,
         "counts": 8,

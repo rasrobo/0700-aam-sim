@@ -11,6 +11,15 @@
 
     var RELEASE_NOTES = [
         {
+            version: "1.2.2",
+            date: "2026-12-03",
+            notes: [
+                "Housekeeping \u2014 the retired demo tune's name removed " +
+                "from the changelog history and the dev tooling; the " +
+                "removal gate now covers the whole repo."
+            ]
+        },
+        {
             version: "1.2.1",
             date: "2026-12-03",
             notes: [

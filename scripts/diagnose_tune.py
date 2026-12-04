@@ -9,7 +9,7 @@ the notes. This emits, from the same loops the sampler plays:
   3. a table of score onset times vs the onset times detected in the render, with the
      mean and worst timing error and the note count on each side
 
-    python3 scripts/diagnose_tune.py --abc saints --dir web/samples-abc-saints2 --out /tmp/diag
+    python3 scripts/diagnose_tune.py --abc exercise --dir web/samples-abc-exercise --out /tmp/diag
 """
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def onsets(path: Path, limit_s: float):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--abc", required=True, choices=["saints", "rising"])
+    ap.add_argument("--abc", required=True, choices=["exercise", "rising"])
     ap.add_argument("--dir", required=True)
     ap.add_argument("--out", default="/tmp/diag")
     ap.add_argument("--seconds", type=float, default=20.0)

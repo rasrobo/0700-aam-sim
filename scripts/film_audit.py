@@ -5,8 +5,8 @@ Loop-level checks passed while the films still did not sound like the song, so t
 the deliverables instead: the audition pack, the melody's presence in the film, per-part
 loudness, loop restarts and a note-by-note rhythm table.
 
-    python3 scripts/film_audit.py --abc saints --loops web/samples-abc-saints3 \
-        --film /path/saints_film.mp4 --out /path/audition_saints
+    python3 scripts/film_audit.py --abc exercise --loops web/samples-abc-exercise \
+        --film /path/film.mp4 --out /path/audition
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def melody_notes(path: Path, limit: float | None = None):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--abc", required=True, choices=["saints", "rising"])
+    ap.add_argument("--abc", required=True, choices=["exercise", "rising"])
     ap.add_argument("--loops", required=True)
     ap.add_argument("--film", required=True)
     ap.add_argument("--film-mp3", default=None, help="final delivered mp3")

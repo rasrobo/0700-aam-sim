@@ -11,11 +11,19 @@ The same notes appear in the simulator's built-in RELEASE NOTES panel
 Every version bump updates all three in the same commit — see
 [RELEASING.md](RELEASING.md) for the standing flow.
 
+## [1.2.2] - 2026-12-03
+
+### Changed
+
+- Housekeeping — the retired demo tune's name removed from the
+  changelog history and the dev tooling; the removal gate now covers
+  the whole repo.
+
 ## [1.2.1] - 2026-12-03
 
 ### Removed
 
-- The old Saints demo song is gone — removed entirely, data and all
+- The old built-in demo song is gone — removed entirely, data and all
   (Stephan's call: full removal, not a swap). Watch the Demo now plays
   the song loaded in the machine; on an empty machine it loads the
   finished loop of your LEARN song first. The keyboard strip still
@@ -32,7 +40,7 @@ Every version bump updates all three in the same commit — see
   handler dispatches from; the key-map modal, the pads' hint letters
   and the demo's keyboard strip are all generated from that table.
   Transport sits on Shift+letter (Record/Overdub/Stop), banks cycle
-  with , and ., and the Saints demo — the old boot song, gone from
+  with , and ., and the built-in demo — the old boot song, gone from
   boot since the machine started booting empty — returns as an
   on-demand demo in the key-map modal: it plays itself on a keyboard
   strip under the top bar, and any key press hands control back.
