@@ -27,8 +27,9 @@ SCORE_THRESHOLD = 0.90
 # Reference melodies written from the tune itself, independent of the ABC files.
 # Pitches are scientific pitch notation, octave included.
 OPENING = {
-    # the exercise opens with two arpeggios: C E G c, then F A c f
-    "exercise": ["C4", "E4", "G4", "C5", "F4", "A4", "C5", "F5"],
+    # the exercise is one whole note per bar: chord roots rising to the
+    # octave, then back down
+    "exercise": ["C4", "F4", "G4", "C5", "A4", "F4", "G4", "C4"],
     "rising": ["A4", "B4", "C5", "E5", "D5", "A4", "C5", "E5"],
 }
 

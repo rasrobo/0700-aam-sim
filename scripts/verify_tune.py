@@ -45,8 +45,8 @@ T:Scale and arpeggio exercise
 M:4/4
 L:1/4
 K:C
-"C" C E G c | "F" F A c f | "G" G B d g | "C" e c G E |
-"C" C D E F | "C" G A B c' | "G" G B d B | "C" C4 |
+"C" C4 | "F" F4 | "G" G4 | "C" c4 |
+"Am" A4 | "F" F4 | "G" G4 | "C" C4 |
 """,
         "bars_per_cycle": 8,
         "counts": 8,
