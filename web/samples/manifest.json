@@ -1,5 +1,5 @@
 {
- "about": "Sample set bundled with the simulator. Pitched kit (\u00a73j): Kawai grand piano recorded by the Versilian Community Sample Library (VCSL), four velocity layers per note, rendered to the kit's one-shot conventions by scripts/make_piano_layers.py. Drums and the stab chord remain synthesised. \u00a73l (2026-12-03): keycenters 30 (F#0) and 33 (A0) rendered from the same VCSL set so Moonlight's written bass pitches 30-35 play at native pitch.",
+ "about": "Sample set bundled with the simulator. Pitched kit (\u00a73j): Kawai grand piano recorded by the Versilian Community Sample Library (VCSL), four velocity layers per note, rendered to the kit's one-shot conventions by scripts/make_piano_layers.py. Drums and the stab chord remain synthesised. \u00a73l (2026-12-03): keycenters 30 (F#0) and 33 (A0) rendered from the same VCSL set so Moonlight's written bass pitches 30-35 play at native pitch. \\u00a73m (2026-12-10): keycenters 80 (G#4) and 84 (C5) rendered from the same VCSL set so the Moonlight 3rd movement's written pitches 79-85 play at native pitch.",
  "credits": "Grand piano samples: Versilian Community Sample Library (VCSL), 'Grand Piano, Kawai' \u2014 CC0 1.0 Universal (public domain); credited voluntarily. https://github.com/sgossner/VCSL",
  "layerBounds": [
   54,
@@ -811,6 +811,86 @@
   "stab_fsm": {
    "gain": 0.42,
    "pan": 0.0
+  },
+  "mel_g5": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_g5_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_g5_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_g5_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_g5_v4": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_gs5": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_gs5_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_gs5_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_gs5_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_gs5_v4": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_a5": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_a5_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_a5_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_a5_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_a5_v4": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_cs6": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_cs6_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_cs6_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_cs6_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_cs6_v4": {
+   "gain": 0.42,
+   "pan": 0.0
   }
  },
  "noteLayers": {
@@ -1071,6 +1151,30 @@
    "mel_fs5_v2",
    "mel_fs5_v3",
    "mel_fs5_v4"
+  ],
+  "79": [
+   "mel_g5_v1",
+   "mel_g5_v2",
+   "mel_g5_v3",
+   "mel_g5_v4"
+  ],
+  "80": [
+   "mel_gs5_v1",
+   "mel_gs5_v2",
+   "mel_gs5_v3",
+   "mel_gs5_v4"
+  ],
+  "81": [
+   "mel_a5_v1",
+   "mel_a5_v2",
+   "mel_a5_v3",
+   "mel_a5_v4"
+  ],
+  "85": [
+   "mel_cs6_v1",
+   "mel_cs6_v2",
+   "mel_cs6_v3",
+   "mel_cs6_v4"
   ]
  },
  "noteSamples": {
@@ -1108,7 +1212,11 @@
   "75": "mel_ds5",
   "76": "mel_e5",
   "77": "mel_f5",
-  "78": "mel_fs5"
+  "78": "mel_fs5",
+  "79": "mel_g5",
+  "80": "mel_gs5",
+  "81": "mel_a5",
+  "85": "mel_cs6"
  },
  "notes": {
   "10": 64,

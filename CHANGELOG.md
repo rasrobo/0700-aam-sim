@@ -11,6 +11,21 @@ The same notes appear in the simulator's built-in RELEASE NOTES panel
 Every version bump updates all three in the same commit — see
 [RELEASING.md](RELEASING.md) for the standing flow.
 
+## [1.3.0] - 2026-12-10
+
+### Added
+
+- New LEARN song: "Moonlight Sonata — 3rd Movement" (Beethoven,
+  Presto agitato) — bars 1-8 as a 128-step loop at 154 BPM, built
+  note-for-note from the verified Mutopia score (cross-checked
+  against KernScores): the editorial drum pulse, the left hand as
+  written, the semiquaver arpeggio stream, the crest chords, and
+  the rolling top-line melody, in five build stages.
+- Grand piano kit extended upward (§3m of
+  `scripts/make_piano_layers.py`): native VCSL velocity layers for
+  pitches 79, 80, 81 and 85 (keycenters 78/80/84), so every note
+  of the new song strikes at native pitch.
+
 ## [1.2.2] - 2026-12-03
 
 ### Changed

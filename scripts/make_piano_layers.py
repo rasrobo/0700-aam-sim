@@ -37,6 +37,13 @@ github.com/sgossner/VCSL, before any of this was built):
     lane exactly as it did for the e-piano kit (see below), so the
     layers contribute TIMBRE; each layer is peak-normalised to the kit
     standard like every other kit sample.
+  * §3m extension (2026-12-10): keycenters 80 (G#4) and 84 (C5) added
+    from the same SFZ (regions lokey 80-81 / 84-85, pitch_keycenter
+    80 / 84, per-layer tunes 0/-1/-13/-18 and 0/+1/-1/-2 cents,
+    offsets 0) so the Moonlight 3rd movement's written pitches 79-85
+    have native samples. Coverage: 79->78, 80->80, 81->80, 84->84,
+    85->84 — every new pitch within one semitone of its keycenter,
+    same bound as the rest of the kit.
   * §3l extension (2026-12-03): keycenters 30 (F#0) and 33 (A0) added
     from the same SFZ (regions lokey 29-31 / 32-34, pitch_keycenter
     30 / 33, per-layer tunes +2/-2/-1/-4 and +6/+1/-6/-6 cents,
@@ -121,6 +128,8 @@ KC_TABLE = {
     74: {1: ("GPiano_sus_D4_v1_rr1_Player.wav", 1, 0), 2: ("GPiano_sus_D4_v2_rr1_Player.wav", 1, 0), 3: ("GPiano_sus_D4_v3_rr1_Player.wav", -3, 0), 4: ("GPiano_sus_D4_v4_rr1_Player.wav", -8, 0)},
     76: {1: ("GPiano_sus_E4_v1_rr1_Player.wav", 3, 0), 2: ("GPiano_sus_E4_v2_rr1_Player.wav", 3, 0), 3: ("GPiano_sus_E4_v3_rr1_Player.wav", -1, 0), 4: ("GPiano_sus_E4_v4_rr1_Player.wav", -6, 0)},
     78: {1: ("GPiano_sus_F#4_v1_rr1_Player.wav", 13, 15), 2: ("GPiano_sus_F#4_v2_rr1_Player.wav", 12, 0), 3: ("GPiano_sus_F#4_v3_rr1_Player.wav", -2, 0), 4: ("GPiano_sus_F#4_v4_rr1_Player.wav", -5, 0)},
+    80: {1: ("GPiano_sus_G#4_v1_rr1_Player.wav", 0, 0), 2: ("GPiano_sus_G#4_v2_rr1_Player.wav", -1, 0), 3: ("GPiano_sus_G#4_v3_rr1_Player.wav", -13, 0), 4: ("GPiano_sus_G#4_v4_rr1_Player.wav", -18, 0)},
+    84: {1: ("GPiano_sus_C5_v1_rr1_Player.wav", 0, 0), 2: ("GPiano_sus_C5_v2_rr1_Player.wav", 1, 0), 3: ("GPiano_sus_C5_v3_rr1_Player.wav", -1, 0), 4: ("GPiano_sus_C5_v4_rr1_Player.wav", -2, 0)},
 }
 
 # pitch -> covering keycenter, from the SFZ regions' lokey/hikey spans.
@@ -131,7 +140,7 @@ COVER = {
     52: 52, 53: 52, 54: 54, 55: 54, 56: 56, 57: 56, 58: 58, 59: 58,
     60: 60, 61: 60, 62: 62, 63: 62, 64: 64, 65: 64, 66: 66, 67: 66,
     68: 68, 69: 68, 70: 70, 71: 70, 72: 72, 73: 72, 74: 74, 75: 74,
-    76: 76, 77: 76, 78: 78,
+    76: 76, 77: 76, 78: 78, 79: 78, 80: 80, 81: 80, 84: 84, 85: 84,
 }
 
 # Every pitch the five LEARN songs strike (references.js, references +
@@ -148,7 +157,8 @@ STRUCK_BASE = {
     63: "mel_ds4", 64: "mel_e4", 65: "mel_f4", 66: "mel_fs4",
     67: "mel_g4", 68: "mel_gs4", 69: "mel_a4", 71: "mel_b4",
     72: "mel_c5", 73: "mel_cs5", 74: "mel_d5", 75: "mel_ds5",
-    76: "mel_e5", 78: "mel_fs5",
+    76: "mel_e5", 78: "mel_fs5", 79: "mel_g5", 80: "mel_gs5",
+    81: "mel_a5", 85: "mel_cs6",
 }
 
 # Every pitched base file in the kit (pads + noteSamples targets),
@@ -166,6 +176,7 @@ ALL_BASES = {
     "mel_g4": 67, "mel_gs4": 68, "mel_a4": 69, "mel_as4": 70,
     "mel_b4": 71, "mel_c5": 72, "mel_cs5": 73, "mel_d5": 74,
     "mel_ds5": 75, "mel_e5": 76, "mel_f5": 77, "mel_fs5": 78,
+    "mel_g5": 79, "mel_gs5": 80, "mel_a5": 81, "mel_cs6": 85,
     "hook_e4": 64, "hook_fs4": 66, "hook_gs4": 68,
 }
 

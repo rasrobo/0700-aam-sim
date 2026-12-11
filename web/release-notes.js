@@ -11,6 +11,19 @@
 
     var RELEASE_NOTES = [
         {
+            version: "1.3.0",
+            date: "2026-12-10",
+            notes: [
+                "New LEARN song: Moonlight Sonata \u2014 3rd Movement. " +
+                "Beethoven's Presto agitato storm as a 128-step loop: " +
+                "drums, bass, the rolling arpeggios, the crest chords, " +
+                "and the melody hiding on top of the wave.",
+                "The grand piano kit grows upward \u2014 pitches 79 to 85 " +
+                "are now native recorded layers, so the storm's highest " +
+                "notes sound at their true pitch."
+            ]
+        },
+        {
             version: "1.2.2",
             date: "2026-12-03",
             notes: [
