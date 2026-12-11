@@ -891,6 +891,62 @@
   "mel_cs6_v4": {
    "gain": 0.42,
    "pan": 0.0
+  },
+  "bass_ds2": {
+   "gain": 0.5,
+   "pan": 0.0
+  },
+  "bass_ds2_v1": {
+   "gain": 0.5,
+   "pan": 0.0
+  },
+  "bass_ds2_v2": {
+   "gain": 0.5,
+   "pan": 0.0
+  },
+  "bass_ds2_v3": {
+   "gain": 0.5,
+   "pan": 0.0
+  },
+  "bass_ds2_v4": {
+   "gain": 0.5,
+   "pan": 0.0
+  },
+  "mel_f3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f3_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f3_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f3_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f3_v4": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f5_v1": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f5_v2": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f5_v3": {
+   "gain": 0.42,
+   "pan": 0.0
+  },
+  "mel_f5_v4": {
+   "gain": 0.42,
+   "pan": 0.0
   }
  },
  "noteLayers": {
@@ -1175,6 +1231,24 @@
    "mel_cs6_v2",
    "mel_cs6_v3",
    "mel_cs6_v4"
+  ],
+  "51": [
+   "bass_ds2_v1",
+   "bass_ds2_v2",
+   "bass_ds2_v3",
+   "bass_ds2_v4"
+  ],
+  "53": [
+   "mel_f3_v1",
+   "mel_f3_v2",
+   "mel_f3_v3",
+   "mel_f3_v4"
+  ],
+  "77": [
+   "mel_f5_v1",
+   "mel_f5_v2",
+   "mel_f5_v3",
+   "mel_f5_v4"
   ]
  },
  "noteSamples": {
@@ -1216,7 +1290,9 @@
   "79": "mel_g5",
   "80": "mel_gs5",
   "81": "mel_a5",
-  "85": "mel_cs6"
+  "85": "mel_cs6",
+  "51": "bass_ds2",
+  "53": "mel_f3"
  },
  "notes": {
   "10": 64,

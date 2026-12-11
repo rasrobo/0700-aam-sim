@@ -43,7 +43,10 @@ github.com/sgossner/VCSL, before any of this was built):
     offsets 0) so the Moonlight 3rd movement's written pitches 79-85
     have native samples. Coverage: 79->78, 80->80, 81->80, 84->84,
     85->84 — every new pitch within one semitone of its keycenter,
-    same bound as the rest of the kit.
+    same bound as the rest of the kit. Kit completion (v1.3.1, same
+    day): pitches 51, 53 and 77 — also struck by the 3rd movement —
+    gained native layers too (51->50, 53->52, 77->76), so every
+    pitch the song strikes is layered, none rate-shifted.
   * §3l extension (2026-12-03): keycenters 30 (F#0) and 33 (A0) added
     from the same SFZ (regions lokey 29-31 / 32-34, pitch_keycenter
     30 / 33, per-layer tunes +2/-2/-1/-4 and +6/+1/-6/-6 cents,
@@ -151,14 +154,15 @@ STRUCK_BASE = {
     36: "bass_c1", 37: "bass_cs1", 38: "bass_ds1", 40: "bass_e1",
     41: "bass_f1", 42: "bass_fs1", 43: "bass_g1", 44: "bass_gs1",
     45: "bass_a1", 46: "bass_as1", 47: "bass_b1", 48: "bass_c2",
-    49: "bass_cs2", 50: "bass_d2", 52: "bass_e2", 54: "mel_fs3",
+    49: "bass_cs2", 50: "bass_d2", 51: "bass_ds2", 52: "bass_e2",
+    53: "mel_f3", 54: "mel_fs3",
     55: "mel_g3", 56: "mel_gs3", 57: "mel_a3", 58: "mel_as3",
     59: "mel_b3", 60: "mel_c4", 61: "mel_cs4", 62: "mel_d4",
     63: "mel_ds4", 64: "mel_e4", 65: "mel_f4", 66: "mel_fs4",
     67: "mel_g4", 68: "mel_gs4", 69: "mel_a4", 71: "mel_b4",
     72: "mel_c5", 73: "mel_cs5", 74: "mel_d5", 75: "mel_ds5",
-    76: "mel_e5", 78: "mel_fs5", 79: "mel_g5", 80: "mel_gs5",
-    81: "mel_a5", 85: "mel_cs6",
+    76: "mel_e5", 77: "mel_f5", 78: "mel_fs5", 79: "mel_g5",
+    80: "mel_gs5", 81: "mel_a5", 85: "mel_cs6",
 }
 
 # Every pitched base file in the kit (pads + noteSamples targets),
@@ -169,7 +173,8 @@ ALL_BASES = {
     "bass_c1": 36, "bass_cs1": 37, "bass_ds1": 38, "bass_e1": 40,
     "bass_f1": 41, "bass_fs1": 42, "bass_g1": 43, "bass_gs1": 44,
     "bass_a1": 45, "bass_as1": 46, "bass_b1": 47, "bass_c2": 48,
-    "bass_cs2": 49, "bass_d2": 50, "bass_e2": 52, "mel_fs3": 54,
+    "bass_cs2": 49, "bass_d2": 50, "bass_ds2": 51, "bass_e2": 52,
+    "mel_f3": 53, "mel_fs3": 54,
     "mel_g3": 55, "mel_gs3": 56, "mel_a3": 57, "mel_as3": 58,
     "mel_b3": 59, "mel_c4": 60, "mel_cs4": 61, "mel_d4": 62,
     "mel_ds4": 63, "mel_e4": 64, "mel_f4": 65, "mel_fs4": 66,

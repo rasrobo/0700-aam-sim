@@ -11,6 +11,16 @@ The same notes appear in the simulator's built-in RELEASE NOTES panel
 Every version bump updates all three in the same commit — see
 [RELEASING.md](RELEASING.md) for the standing flow.
 
+## [1.3.1] - 2026-12-10
+
+### Added
+
+- Kit completion for the Moonlight 3rd Movement: native VCSL
+  velocity layers for pitches 51, 53 and 77 (keycenters 50/52/76),
+  the three remaining pitches the song strikes. Every pitch in
+  the song now plays from a native recorded layer — no
+  rate-shifted keygroup strikes anywhere in it.
+
 ## [1.3.0] - 2026-12-10
 
 ### Added

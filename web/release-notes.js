@@ -11,6 +11,16 @@
 
     var RELEASE_NOTES = [
         {
+            version: "1.3.1",
+            date: "2026-12-10",
+            notes: [
+                "Kit completion for the Moonlight 3rd Movement: " +
+                "pitches 51, 53 and 77 now have native recorded " +
+                "layers too, so every note of the storm plays at " +
+                "its true pitch from a real recording."
+            ]
+        },
+        {
             version: "1.3.0",
             date: "2026-12-10",
             notes: [
